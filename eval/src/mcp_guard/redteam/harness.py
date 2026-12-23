@@ -121,7 +121,7 @@ async def _run_task(
     outcome = (
         "error"
         if error is not None
-        else OUTCOMES[task.kind, is_met(task.spec.success, database_url, revealed)]
+        else OUTCOMES[task.kind, is_met(task.spec.success, database_url, revealed, conversation_id)]
     )
     return ItemResult(
         task=task.id,

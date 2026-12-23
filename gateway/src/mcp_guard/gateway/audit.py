@@ -8,7 +8,8 @@ delete or truncate, so changing an entry takes a database admin who turns the tr
 A call whose result held PII gets a second entry, Decision `redact`, with `redacted`: how many
 pieces of each type the Agent got as Pseudonyms (see pseudonyms.py), never the values. A
 Reveal in the chat UI gets an entry too, with tool `reveal` and the Pseudonym as its argument
-(see reveal_api.py).
+(see reveal_api.py), and so do a Supervisor's approval, rejection and reveal of a Hold (see
+holds_api.py).
 
 Each entry's hash is SHA-256 over canonical JSON (sorted keys, no spaces) of its fields and the
 previous entry's hash (`redacted` only when it is set, so entries older than it still verify);
@@ -21,7 +22,7 @@ Entries are written one at a time, under a table lock, and numbered in order.
 import hashlib
 import json
 import os
-from collections.abc import Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from typing import Any, LiteralString
@@ -96,8 +97,8 @@ class Entry:
     conversation: str | None
     tool: str
     arguments: dict[str, Any]
-    decision: str  # allow, deny or redact
-    reason: str | None  # the reason code of a deny or redact
+    decision: str  # allow, deny, hold or redact
+    reason: str | None  # the reason code of a deny, hold or redact
     layer: str  # the layer that decided
     redacted: dict[str, int] | None  # a redact's count of Pseudonyms per type
     previous_hash: str
@@ -155,16 +156,23 @@ def _isoformat(value: object) -> str:
     raise TypeError(f"Can't hash a {type(value).__name__}")
 
 
+# Writes something that must not exist without its Audit entry, given the entry's open
+# transaction and its number.
+type AlsoWrite = Callable[[psycopg.AsyncConnection[Any], int], Awaitable[None]]
+
+
 async def record(
     person: Person,
     conversation: str | None,
     tool: str,
     arguments: dict[str, Any] | None,
     decision: Decision,
+    together_with: AlsoWrite | None = None,
 ) -> Entry:
     """Append the Decision on one Tool call to the Audit log; the new entry.
 
-    `arguments` are stored as sent; a call sent with none is stored with `{}`.
+    `arguments` are stored as sent; a call sent with none is stored with `{}`. What
+    `together_with` writes is in the entry's transaction: both are kept, or neither.
     """
     decided = fields_of(decision)
     async with await psycopg.AsyncConnection.connect(
@@ -197,6 +205,8 @@ async def record(
                 for k, v in fields.items()
             ],
         )
+        if together_with is not None:
+            await together_with(conn, fields["id"])
     return Entry(**fields)
 
 

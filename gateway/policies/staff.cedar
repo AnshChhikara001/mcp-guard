@@ -8,6 +8,15 @@ permit (
 )
 when { principal.serves.contains(resource) };
 
+// Staff may email an address outside the bank, once a Supervisor approves: the Gateway holds
+// every such email (holds.py).
+@id("staff-email-outside-the-bank")
+permit (
+  principal is Staff,
+  action == Action::"send_email",
+  resource is OutsideAddress
+);
+
 // Staff work the whole support inbox.
 @id("staff-read-the-inbox")
 permit (

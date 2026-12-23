@@ -164,7 +164,7 @@ class Pseudonyms:
 
         Raises UnknownPseudonym if the conversation doesn't know one of them.
         """
-        named = {p for _, text in _strings(arguments) for p in PSEUDONYM.findall(text)}
+        named = named_in(arguments)
         if not named:
             return arguments
         values = await _values_of(conversation, named) if conversation.id else {}
@@ -252,6 +252,11 @@ def _replace_text(
         return content.model_copy(update={"text": replace(None, content.text)})
     text = json.dumps(_map_strings(json_value, replace), ensure_ascii=False, indent=2)
     return content.model_copy(update={"text": text})
+
+
+def named_in(arguments: dict[str, Any] | None) -> set[str]:
+    """Every Pseudonym a Tool call's arguments name, at any depth, also inside a longer text."""
+    return {p for _, text in _strings(arguments) for p in PSEUDONYM.findall(text)}
 
 
 async def reveal(conversation: Conversation, text: str, database_url: str | None = None) -> str:

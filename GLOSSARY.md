@@ -33,7 +33,7 @@ A placeholder like `<PHONE_1>` that stands for one piece of a Customer's PII, so
 _Avoid_: Token (collides with Login token), mask, placeholder
 
 **Reveal**:
-The chat UI showing a viewer the real value behind one Pseudonym in their own conversation, if Cedar lets them see that Customer's data; asked with a UI token only, and recorded as an Audit entry with tool `reveal`.
+The chat UI showing a viewer the real value behind one Pseudonym in their own conversation, if Cedar lets them see that Customer's data, or showing a Supervisor one that a Hold's arguments name; asked with a UI token only, and recorded as an Audit entry with tool `reveal`.
 _Avoid_: Unmask, de-anonymise, decrypt
 
 **Taint**:
@@ -45,7 +45,7 @@ A tool whose definition (name, description, input schema) the Gateway has record
 _Avoid_: Locked, approved tool, whitelisted tool
 
 **Audit log**:
-The append-only record of every Decision the Gateway makes, one Audit entry per Tool call (and a second, `redact`, when its result held PII) and per Reveal, chained by hash so that editing an entry is detectable.
+The append-only record of every Decision the Gateway makes, one Audit entry per Tool call (and a second, `redact`, when its result held PII), per Reveal, and per approval or rejection of a Hold, chained by hash so that editing an entry is detectable.
 _Avoid_: Audit trail, log, history
 
 **Audit entry**:

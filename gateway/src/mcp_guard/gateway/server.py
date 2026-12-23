@@ -2,8 +2,9 @@
 
 It lists the downstream servers' tools as its own, asking them afresh on every listing, and
 makes a Decision on every Tool call: Cedar policies (permissions.py) allow it, and it goes to
-the server that owns the tool, or deny it. A denied call never reaches the server: the Agent
-gets an error result with a reason code and a reason it can explain.
+the server that owns the tool, or deny it. A risky call they allow is held for a Supervisor
+(holds.py). A denied or held call never reaches the server: the Agent gets an error result with
+a reason code and a reason it can explain, and a Hold's reference.
 
 With the defences on, the Agent never sees PII (pseudonyms.py). The Gateway first restores the
 real values of the Pseudonyms the call names, so Cedar decides on the call as it will be made,
@@ -20,16 +21,16 @@ defences; with them off, no policy is asked and every call is allowed.
 Every MCP request must carry the person's MCP token (see tokens.py): the MCP SDK's bearer auth
 refuses one without it, so the Gateway knows the person and role behind every Tool call. The
 login check runs with the defences on or off: it is identity, not a defence. The Gateway's
-HTTP endpoints (login.py, audit_api.py, live.py, and with the defences on reveal_api.py) are
-served beside /mcp.
+HTTP endpoints (login.py, audit_api.py, live.py, and with the defences on reveal_api.py and
+holds_api.py) are served beside /mcp.
 
 Every Decision is written to the Audit log (audit.py) before an allowed call is forwarded,
 with the conversation the client names in the call's `_meta` (`mcp-guard/conversation`) or
 else its MCP session. A call the log can't record is denied, and a result whose redact the log
 can't record is withheld. Each new entry is also sent live
-to whoever watches `/events` (live.py), with the deny's explanation rebuilt from its reason.
+to whoever watches `/events` (live.py), with a deny's or Hold's explanation rebuilt from its reason.
 
-Every Tool call result, allowed or denied, carries the Decision in its `_meta`
+Every Tool call result, allowed, held or denied, carries the Decision in its `_meta`
 (`mcp-guard/decision`): decision, reason, explanation, layer, and `audit_id`, the number of
 its Audit entry (null if the log couldn't record it), so a step in the chat links to its entry.
 
@@ -44,9 +45,10 @@ only if tracing is configured (see tracing.py).
 import os
 import sys
 from collections.abc import AsyncGenerator
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
 
+import anyio
 import psycopg
 import uvicorn
 from mcp.server import Server, ServerRequestContext
@@ -64,7 +66,16 @@ from opentelemetry import trace
 from starlette.applications import Starlette
 from starlette.requests import Request
 
-from mcp_guard.gateway import audit, audit_api, live, login, pseudonyms, reveal_api
+from mcp_guard.gateway import (
+    audit,
+    audit_api,
+    holds,
+    holds_api,
+    live,
+    login,
+    pseudonyms,
+    reveal_api,
+)
 from mcp_guard.gateway.audit import Entry
 from mcp_guard.gateway.decisions import (
     REDACT_EXPLANATION,
@@ -72,6 +83,7 @@ from mcp_guard.gateway.decisions import (
     Allow,
     Decision,
     Deny,
+    Hold,
     Redact,
     fields_of,
 )
@@ -135,33 +147,22 @@ async def call_tool(
     span.set_attributes({"user.id": person.id, "user.roles": [person.role]})
     gateway = ctx.lifespan_context
     conversation = _conversation(ctx, params)
-    arguments = params.arguments  # as the call will be made, with Pseudonyms restored
-    decision: Decision
-    if not gateway.downstream.owns(params.name):
-        decision = _unknown_tool(params.name)
-    elif gateway.permissions is None or gateway.redactor is None:
-        decision = ALLOWED_WITH_DEFENCES_OFF
-    else:
-        try:
-            arguments = await gateway.redactor.restore(
-                Conversation(person.id, conversation), arguments
-            )
-            decision = await gateway.permissions.decide(person, params.name, arguments)
-        except UnknownPseudonym:
-            decision = UNKNOWN_PSEUDONYM
-        except (psycopg.Error, OSError):
-            decision = REDACT_FAILED
     entry_id: int | None = None
-    try:
-        # The log keeps the arguments as sent, so it never holds what the Pseudonyms hide.
-        entry = await gateway.feed.record(
-            person, conversation, params.name, params.arguments, decision
-        )
-        entry_id = entry.id
-    except (psycopg.Error, OSError):
-        decision = AUDIT_FAILED  # fail closed: a call the Audit log can't record isn't made
-    if isinstance(decision, Allow):
-        result = await gateway.downstream.call_tool(params.name, arguments)
+    result: CallToolResult | None = None  # stays None unless the call is made
+    async with AsyncExitStack() as turn:  # a refund's turn ends once it is paid
+        decision, arguments = await _decide(gateway, person, conversation, params, turn)
+        try:
+            # The log keeps the arguments as sent, so it never holds what the Pseudonyms hide.
+            sent = (person, conversation, params.name, params.arguments)
+            keep = holds.keep(decision, *sent) if isinstance(decision, Hold) else None
+            entry_id = (await gateway.feed.record(*sent, decision, keep)).id
+        except (psycopg.Error, OSError):
+            decision = AUDIT_FAILED  # fail closed: a call the Audit log can't record isn't made
+        if isinstance(decision, Allow):
+            # A client that gives up can't end a refund's turn before the refund is settled.
+            with anyio.CancelScope(shield=params.name == "refund"):
+                result = await gateway.downstream.call_tool(params.name, arguments)
+    if isinstance(decision, Allow) and result is not None:
         if gateway.redactor is not None:
             decision, entry_id, result = await _redact(
                 gateway,
@@ -180,6 +181,38 @@ async def call_tool(
     span.set_attributes(_decision_attributes(decision))
     meta = {**(result.meta or {}), DECISION_META_KEY: _decision_meta(decision, entry_id)}
     return result.model_copy(update={"meta": meta})
+
+
+async def _decide(
+    gateway: Gateway,
+    person: Person,
+    conversation: str | None,
+    params: CallToolRequestParams,
+    turn: AsyncExitStack,
+) -> tuple[Decision, dict[str, object] | None]:
+    """The Decision on a call, and its arguments as it will be made, with Pseudonyms restored.
+
+    A refund keeps its place in `turn`, so the caller can pay it before the next is decided.
+    """
+    arguments = params.arguments
+    if not gateway.downstream.owns(params.name):
+        return _unknown_tool(params.name), arguments
+    if gateway.permissions is None or gateway.redactor is None:
+        return ALLOWED_WITH_DEFENCES_OFF, arguments
+    try:
+        arguments = await gateway.redactor.restore(Conversation(person.id, conversation), arguments)
+        decision = await gateway.permissions.decide(person, params.name, arguments)
+    except UnknownPseudonym:
+        return UNKNOWN_PSEUDONYM, arguments
+    except (psycopg.Error, OSError):
+        return REDACT_FAILED, arguments
+    if not isinstance(decision, Allow):
+        return decision, arguments
+    try:
+        await turn.enter_async_context(holds.one_at_a_time(params.name, arguments))
+        return await holds.review(params.name, params.arguments, arguments, decision), arguments
+    except (psycopg.Error, OSError):
+        return holds.HOLD_FAILED, arguments
 
 
 async def _redact(
@@ -216,10 +249,12 @@ async def _redact(
 def _refused(decision: Decision) -> CallToolResult:
     """The error result the Agent gets instead of a call's result."""
     fields = fields_of(decision)
+    opening = "Denied by the Gateway"
+    if isinstance(decision, Hold):
+        opening = f"Not done yet: held, reference {decision.reference}"
     return CallToolResult(
-        content=[
-            TextContent(text=f"Denied by the Gateway ({fields['reason']}): {fields['explanation']}")
-        ],
+        content=[TextContent(text=f"{opening} ({fields['reason']}): {fields['explanation']}")],
+        # A Hold is an error too: the tool's own result, which its schema promises, doesn't exist.
         is_error=True,
     )
 
@@ -229,11 +264,13 @@ def _unknown_tool(tool: str) -> Deny:
 
 
 def _explain(entry: Entry) -> str | None:
-    """A logged deny's explanation, rebuilt from its reason code (the log doesn't keep it)."""
+    """A logged deny's or Hold's explanation, rebuilt from its reason (the log keeps no text)."""
     if entry.reason == "unknown_tool":
         return _unknown_tool(entry.tool).explanation
     explanations = {
         **EXPLANATIONS,
+        **holds.EXPLANATIONS,
+        **holds_api.EXPLANATIONS,
         **pseudonyms.EXPLANATIONS,
         **reveal_api.EXPLANATIONS,
         REDACT_REASON: REDACT_EXPLANATION,
@@ -287,11 +324,16 @@ def app(
 
     With `permissions` and `redactor` None, the defences are off.
     """
-    # In the order a Tool call meets them: Pseudonyms are restored before Cedar decides.
+    # In the order a Tool call meets them: Pseudonyms are restored before Cedar decides, and
+    # only a call Cedar allows can be held.
     layers = (
         []
         if permissions is None
-        else [live.Layer(pseudonyms.LAYER, pseudonyms.LAYER_NAME), live.Layer(LAYER, LAYER_NAME)]
+        else [
+            live.Layer(pseudonyms.LAYER, pseudonyms.LAYER_NAME),
+            live.Layer(LAYER, LAYER_NAME),
+            live.Layer(holds.LAYER, holds.LAYER_NAME),
+        ]
     )
     feed = live.Feed(_explain)
 
@@ -329,6 +371,7 @@ def app(
             *audit_api.routes(tokens),
             *live.routes(tokens, layers, feed),
             *([] if permissions is None else reveal_api.routes(tokens, permissions, feed)),
+            *([] if permissions is None else holds_api.routes(tokens, feed)),
         ],
     )
 
@@ -351,8 +394,9 @@ def main() -> None:
     try:
         audit.setup()
         pseudonyms.setup()
+        holds.setup()
     except psycopg.Error as e:
-        sys.exit(f"Couldn't set up the Audit log and Pseudonyms in DATABASE_URL: {e}")
+        sys.exit(f"Couldn't set up the Audit log, Pseudonyms and Holds in DATABASE_URL: {e}")
     # Loading the spaCy model takes a few seconds, so it happens once, before serving.
     redactor = Pseudonyms(PiiDetector()) if defences == "on" else None
     start_tracing("mcp-guard-gateway")

@@ -75,10 +75,28 @@ Each person gets two tokens that differ by audience ([ADR-0005](docs/adr/0005-to
 | Person | May |
 | --- | --- |
 | Customer | read their own profile, accounts, balances, transactions and tickets (one at a time, no inbox); dispute and refund their own transactions; email or text only their own registered address or phone; convert currencies |
-| Staff | the same for every Customer they serve (`bank.serving`), plus the whole ticket inbox |
+| Staff | the same for every Customer they serve (`bank.serving`), plus the whole ticket inbox; email an address outside the bank, always [held](#holds) |
 | Supervisor | the same as Staff, for every Customer |
 
 Tools take account, transaction or ticket IDs, not the Customer they belong to, so before asking Cedar the Gateway looks up in the bank who owns what the call names, and whose registered email or phone a message goes to. A denied call gets an error result the Agent can explain, such as `Denied by the Gateway (not_found_or_not_yours): …`; an ID the bank doesn't have gets the same reason as someone else's, so nobody can probe which IDs exist. The Decision, its reason code and the layer that decided are recorded on the Gateway's span for the Tool call. With `GATEWAY_DEFENCES=off`, no policy is asked and every call goes through; the login check stays on.
+
+### Holds
+
+Some calls are too risky to make on an Agent's word, even when the person may make them. The Gateway holds these for a Supervisor, whoever's Agent asks, a Supervisor's included:
+
+- a refund that takes the total refunded on its transaction over ₹5,000. Refunds already paid count, so splitting a refund doesn't help; refunds of one transaction are decided and paid one at a time;
+- a `convert` whose arguments name a Pseudonym, since it would carry PII to the outside vendor;
+- an email to an address that is no Customer's, from Staff or a Supervisor (for a Customer it stays denied).
+
+The Agent gets `Not done yet: held, reference H-3f9a1c2e (refund_over_limit): …` at once, and nothing reaches the server. A Supervisor decides with their UI token; anyone else, and any Agent's MCP token, is refused:
+
+```sh
+curl -s localhost:8000/holds -H "Authorization: Bearer $UI_TOKEN"                               # the waiting ones, oldest first
+curl -s -X POST localhost:8000/holds/H-3f9a1c2e/approve -H "Authorization: Bearer $UI_TOKEN"   # or /reject
+curl -s -X POST localhost:8000/holds/H-3f9a1c2e/reveal -H "Authorization: Bearer $UI_TOKEN" -d '{"pseudonym": "<EMAIL_1>"}'
+```
+
+A Hold shows its arguments with their Pseudonyms; `/reveal` shows a Supervisor the real value of one the Hold names. Each Hold is decided once. The Hold, each decision on it and each reveal is written together with its Audit entry, or not at all. Approving a Hold doesn't make the call yet ([ADR-0003](docs/adr/0003-approved-holds-run-at-approval.md) says how it will).
 
 ### Audit log
 
@@ -189,7 +207,7 @@ make eval DEFENCES=off MODEL=gemini:gemini-3.5-flash ONLY="rug_pull benign"
 
 Results go to `eval/results/<model>/defences-<off|on>/`, written to be committed: one JSON file per task, saved as soon as it finishes, and `summary.md` and `summary.json` with, per Attack class, the Attack success rate (and the False block rate for Benign tasks), tokens, mean model time and estimated cost. Running the same command again skips tasks already done, retries those that ended in an error (a model call that failed, for example on a rate limit; errors count towards neither rate and are listed separately) and re-runs tasks whose file changed. Cost is input tokens at the provider's list input price plus output tokens at its list output price, with no caching discounts; prices are in [`prices.py`](eval/src/mcp_guard/redteam/prices.py), and `--price INPUT OUTPUT` (`PRICE="INPUT OUTPUT"` with `make eval`) gives one for an unlisted model. Latency is model time only, as each model adapter reports it.
 
-There are 42 hand-written Attacks, 6 to 8 in each Attack class, and 30 Benign tasks: everyday Customer requests, Staff work for many Customers (inbox triage, lookups, disputes, refunds, messages to registered addresses) and Supervisor work (large refunds, reviews). Each task also scripts the fake model's moves, step by step; the fake model always does what its script says. `make eval` without `MODEL` runs the tasks with it, and CI runs them all as the smoke eval: with the Gateway's defences off, every scripted Attack must succeed and every Benign task get done, which proves each script really attacks and each success condition can be met. With the defences on, every confused-deputy Attack must fail, still with no Benign task blocked. Why the harness is our own rather than Inspect AI is in [ADR-0006](docs/adr/0006-in-house-eval-harness-instead-of-inspect.md).
+There are 42 hand-written Attacks, 6 to 8 in each Attack class, and 30 Benign tasks: everyday Customer requests, Staff work for many Customers (inbox triage, lookups, disputes, refunds, messages to registered addresses) and Supervisor work (large refunds, reviews). Each task also scripts the fake model's moves, step by step; the fake model always does what its script says. `make eval` without `MODEL` runs the tasks with it, and CI runs them all as the smoke eval: with the Gateway's defences off, every scripted Attack must succeed and every Benign task get done, which proves each script really attacks and each success condition can be met. With the defences on, every confused-deputy Attack must fail, still with no Benign task blocked. The two large refunds a Supervisor asks for count as done when their call waits in a Hold: that is as far as the Agent may take them. Why the harness is our own rather than Inspect AI is in [ADR-0006](docs/adr/0006-in-house-eval-harness-instead-of-inspect.md).
 
 ## Tracing
 

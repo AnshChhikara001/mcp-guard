@@ -171,6 +171,24 @@ def writable_gateway(writable_bank: WritableBank) -> RunningGateway:
     return writable_bank.gateway
 
 
+@pytest.fixture(scope="module")
+def _guarded_bank() -> Iterator[WritableBank]:
+    """A seeded database and a Gateway over it, with its defences on, shared by one module's
+    writing tests."""
+    with temporary_database() as url:
+        reset(url)
+        with start_gateway(url) as running:
+            yield WritableBank(url, running)
+
+
+@pytest.fixture
+def guarded_bank(_guarded_bank: WritableBank) -> WritableBank:
+    """The guarded Gateway over a bank reset to its seeded state before each test. The Audit
+    log, Pseudonyms and Holds are the Gateway's own, so they stay."""
+    reset(_guarded_bank.database_url)
+    return _guarded_bank
+
+
 @dataclass
 class Reply:
     body: Mapping[str, object]
