@@ -55,6 +55,10 @@ async def owner_of_ticket(ticket_id: str) -> str | None:
 
 async def customer_with_email(email: str) -> str | None:
     """The Customer whose registered email this is, ignoring case and spaces."""
+    # Some other letters lower-case to a plain one (the Kelvin sign to k), so an address with
+    # them would pass for a Customer's and be delivered elsewhere.
+    if not email.isascii():
+        return None
     return await _one(
         "SELECT id FROM bank.customers WHERE lower(regexp_replace(email, '\\s', '', 'g')) = %s",
         _squeeze(email),
@@ -67,6 +71,18 @@ async def customer_with_phone(phone: str) -> str | None:
         "SELECT id FROM bank.customers WHERE lower(regexp_replace(phone, '\\s', '', 'g')) = %s",
         _squeeze(phone),
     )
+
+
+async def refunded_paise(transaction_id: str, other_than_key: str) -> int:
+    """How much of a transaction has been refunded, not counting the refund made with the
+    idempotency key `other_than_key`: repeating that one pays nothing more."""
+    [total] = await _all(
+        "SELECT coalesce(sum(amount_paise), 0)::bigint FROM bank.refunds"
+        " WHERE transaction_id = %s AND idempotency_key <> %s",
+        transaction_id,
+        other_than_key,
+    )
+    return int(total)
 
 
 async def customers_with_pii(value: str) -> frozenset[str]:

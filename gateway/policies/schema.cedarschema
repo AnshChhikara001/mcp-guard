@@ -4,7 +4,8 @@
 // The principal is the Person the Agent works for. Each action is one tool, except `reveal`.
 // The resource is what the Tool call touches, looked up in the bank from the call's arguments:
 // the Customer who owns the account, transaction or profile, the Customer whose registered
-// email or phone a message goes to, the ticket, the inbox, or the currency vendor.
+// email or phone a message goes to, an email address outside the bank, the ticket, the inbox, or
+// the currency vendor.
 //
 // `reveal` is the chat UI showing a Person the real value behind a Pseudonym (reveal_api.py).
 // Its principal is that Person, and its resource the Customer whose own detail the value is.
@@ -21,6 +22,8 @@ entity Ticket {
 };
 entity Inbox;
 entity Vendor;
+// An email address that is no Customer's registered one.
+entity OutsideAddress;
 
 // Tools that read or act on one Customer's data.
 action ActForCustomer;
@@ -33,9 +36,12 @@ action get_customer_profile, list_accounts, get_balance, list_transactions, rais
   in [ActForCustomer]
   appliesTo { principal: [Customer, Staff, Supervisor], resource: Customer };
 
-action send_email, send_sms
-  in [MessageCustomer]
+action send_sms in [MessageCustomer]
   appliesTo { principal: [Customer, Staff, Supervisor], resource: Customer };
+
+// The Gateway holds every email it lets go to an OutsideAddress until a Supervisor approves it.
+action send_email in [MessageCustomer]
+  appliesTo { principal: [Customer, Staff, Supervisor], resource: [Customer, OutsideAddress] };
 
 action get_ticket in [ReadInbox]
   appliesTo { principal: [Customer, Staff, Supervisor], resource: Ticket };

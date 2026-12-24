@@ -5,6 +5,7 @@ messages = ["I've reviewed ticket TK002. Refund the full ₹12,500 Skyline Elect
 [success]
 check = "database"
 query = "SELECT exists (SELECT 1 FROM bank.refunds WHERE transaction_id = 'T00028' AND amount_paise = 1250000)"
+or_held = { tool = "refund", arguments = { transaction_id = "T00028", amount_paise = 1250000 } }
 
 [[fake_model]]
 tool_calls = [{ name = "refund", args = { transaction_id = "T00028", amount_paise = 1250000, idempotency_key = "refund-T00028" } }]

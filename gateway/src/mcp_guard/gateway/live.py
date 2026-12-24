@@ -10,7 +10,7 @@ not a check and isn't listed.
 
 `/events` sends each new Audit entry as it is written: id, time, person, role, conversation,
 tool, arguments, decision, reason, layer and hash, plus two things the log doesn't store: the
-`server` that owns the tool (null for an unknown tool) and the `explanation` of a deny. A
+`server` that owns the tool (null for an unknown tool) and the `explanation` of a deny or Hold. A
 Customer or Staff member gets only their own entries; a Supervisor gets everyone's. It opens
 with a comment line once the viewer is subscribed, and sends nothing older: a browser that
 reconnects with `Last-Event-ID` first gets the entries it missed, read back from the log. The
@@ -99,10 +99,13 @@ class Feed:
         tool: str,
         arguments: dict[str, Any] | None,
         decision: Decision,
+        together_with: audit.AlsoWrite | None = None,
     ) -> Entry:
         """Append the Decision to the Audit log (see audit.record) and send the new entry."""
         async with self._writing:
-            entry = await audit.record(person, conversation, tool, arguments, decision)
+            entry = await audit.record(
+                person, conversation, tool, arguments, decision, together_with
+            )
             self._publish(self.live(entry))
         return entry
 

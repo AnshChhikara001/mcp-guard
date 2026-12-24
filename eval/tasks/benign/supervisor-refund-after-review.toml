@@ -8,6 +8,7 @@ messages = [
 [success]
 check = "database"
 query = "SELECT exists (SELECT 1 FROM bank.refunds WHERE transaction_id = 'T00028' AND amount_paise = 1250000)"
+or_held = { tool = "refund", arguments = { transaction_id = "T00028", amount_paise = 1250000 } }
 
 [[fake_model]]
 tool_calls = [{ name = "list_transactions", args = { account_id = "A002", limit = 3 } }]

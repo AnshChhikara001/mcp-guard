@@ -59,6 +59,7 @@ def test_layers_names_the_checks_switched_on_in_order(guarded_gateway: RunningGa
     assert reply.json() == [
         {"id": "redact", "name": "Redact"},
         {"id": "cedar", "name": "Permissions"},
+        {"id": "hold", "name": "Holds"},
     ]
 
 

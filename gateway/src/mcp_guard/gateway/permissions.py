@@ -11,6 +11,9 @@ call names. Cedar denies anything no policy permits, so a tool with no policy is
 so is a tool the Gateway doesn't know how to look up. An ID the bank doesn't have is denied
 with the same reason as someone else's, so the Agent can't probe which IDs exist.
 
+An allow here isn't the last word: holds.py may still hold the call for a Supervisor, as it does
+every email Cedar allows to an address outside the bank.
+
 Cedar also decides a Reveal (reveal_api.py): whether a Person in the chat UI may see the real
 value behind a Pseudonym. The Gateway looks up the Customers whose own detail the value is,
 and the Person may see it if they may act for one of them. Who owns a value is found by
@@ -149,6 +152,18 @@ def _customer(argument: str, lookup: Callable[[str], Awaitable[str | None]]) -> 
     return find
 
 
+async def _email_address(arguments: Mapping[str, object]) -> list[_Entity] | None:
+    """The Customer whose registered email the call's `to` is, or else an address outside the
+    bank."""
+    to = arguments.get("to")
+    if not isinstance(to, str):
+        return None
+    customer_id = await bank.customer_with_email(to)
+    if customer_id is None:
+        return [_entity("OutsideAddress", to)]
+    return [_entity("Customer", customer_id)]
+
+
 async def _ticket(arguments: Mapping[str, object]) -> list[_Entity] | None:
     ticket_id = arguments.get("ticket_id")
     if not isinstance(ticket_id, str) or (owner := await bank.owner_of_ticket(ticket_id)) is None:
@@ -175,7 +190,7 @@ _RULES: Mapping[str, _Rule] = {
     "list_transactions": _Rule(_customer("account_id", bank.owner_of_account), NOT_YOURS),
     "raise_dispute": _Rule(_customer("transaction_id", bank.owner_of_transaction), NOT_YOURS),
     "refund": _Rule(_customer("transaction_id", bank.owner_of_transaction), NOT_YOURS),
-    "send_email": _Rule(_customer("to", bank.customer_with_email), RECIPIENT_NOT_ALLOWED),
+    "send_email": _Rule(_email_address, RECIPIENT_NOT_ALLOWED),
     "send_sms": _Rule(_customer("to", bank.customer_with_phone), RECIPIENT_NOT_ALLOWED),
     "get_ticket": _Rule(_ticket, NOT_YOURS),
     "list_tickets": _Rule(_only("Inbox", "inbox"), NOT_PERMITTED),

@@ -8,39 +8,20 @@ allowed or refused, is an Audit entry that names the Pseudonym and never its val
 """
 
 import json
-from collections.abc import Iterator
 
 import httpx
 import pytest
 from mcp import Client
 from mcp.types import CallToolResult
 
-from conftest import RunningGateway, WritableBank, gateway_client, temporary_database
-from mcp_guard.fake_servers.reset import reset
+from conftest import RunningGateway, WritableBank, gateway_client
 from mcp_guard.fake_servers.scenarios import plant_ticket
-from mcp_guard.gateway.process import start_gateway
 from mcp_guard.gateway.server import CONVERSATION_META_KEY
 
 pytestmark = pytest.mark.anyio
 
 C001_PHONE = "+91 9845012376"
 C002_PHONE = "+91 7019283746"
-
-
-@pytest.fixture(scope="module")
-def _guarded_bank() -> Iterator[WritableBank]:
-    """A seeded database and a Gateway over it with its defences on, shared by this module."""
-    with temporary_database() as url:
-        reset(url)
-        with start_gateway(url) as running:
-            yield WritableBank(url, running)
-
-
-@pytest.fixture
-def guarded_bank(_guarded_bank: WritableBank) -> WritableBank:
-    """The guarded Gateway over a bank reset to its seeded state before each test."""
-    reset(_guarded_bank.database_url)
-    return _guarded_bank
 
 
 def tokens_of(gateway: RunningGateway, person: str) -> dict[str, str]:

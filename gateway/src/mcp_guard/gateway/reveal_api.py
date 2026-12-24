@@ -41,7 +41,7 @@ TOOL = "reveal"
 AGENT_TOKEN = Deny(
     "gateway",
     "agent_token",
-    "Only the chat UI's token can reveal a Pseudonym; the Agent's MCP token never can.",
+    "Only the chat UI's token can do this; the Agent's MCP token never can.",
 )
 REVEAL_FAILED = Deny(
     "gateway",
