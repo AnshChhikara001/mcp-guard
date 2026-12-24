@@ -4,7 +4,8 @@
     POST /holds/{reference}/approve, /holds/{reference}/reject
     POST /holds/{reference}/reveal {"pseudonym": "<EMAIL_1>"}
 
-Other roles and the Agent's MCP token can do none of it. Approving runs nothing yet (#19).
+Other roles and the Agent's MCP token can do none of it. Approving makes the held call
+(test_approved_holds.py).
 """
 
 import re
@@ -109,12 +110,19 @@ async def test_a_supervisor_sees_who_asked_for_what_and_why_it_is_held(
         "arguments": BIG_REFUND,
         "reason": "refund_over_limit",
         "status": "waiting",
+        "outcome": None,
     }
 
 
-@pytest.mark.parametrize(("verb", "status"), [("approve", "approved"), ("reject", "rejected")])
+@pytest.mark.parametrize(
+    ("verb", "decided"),
+    [
+        ("approve", {"status": "approved", "outcome": "done"}),
+        ("reject", {"status": "rejected"}),
+    ],
+)
 async def test_a_supervisor_decides_a_hold_once_and_it_is_audited(
-    guarded_bank: WritableBank, verb: str, status: str
+    guarded_bank: WritableBank, verb: str, decided: dict[str, str]
 ) -> None:
     gateway = guarded_bank.gateway
     reference = await held(gateway, f"a2-{verb}")
@@ -122,7 +130,7 @@ async def test_a_supervisor_decides_a_hold_once_and_it_is_audited(
     first = ask(gateway, f"{reference}/{verb}")
     again = ask(gateway, f"{reference}/reject")
 
-    assert (first.status_code, first.json()) == (200, {"reference": reference, "status": status})
+    assert (first.status_code, first.json()) == (200, {"reference": reference, **decided})
     assert (again.status_code, again.json()["reason"]) == (409, "hold_already_decided")
     assert reference not in waiting(gateway)
     assert audited(gateway, f"a2-{verb}") == [

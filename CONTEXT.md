@@ -15,7 +15,7 @@ A security Gateway between an AI Agent and MCP servers. The Agent reaches its to
 ## Layout (uv workspace, package `mcp_guard.*`)
 | Folder | Role | Key files |
 |---|---|---|
-| `gateway/` | MCP server towards Agents, HTTP API for the web app | `server.py` (call_tool), `permissions.py` (Cedar), `audit.py`, `tokens.py` (Ed25519 JWTs), `downstream.py`, `live.py`, `pii.py` (Presidio), `pseudonyms.py` (Redact), `reveal_api.py` (Reveal), `holds.py` (which calls are held), `holds_api.py` (Supervisors decide) |
+| `gateway/` | MCP server towards Agents, HTTP API for the web app | `server.py` (call_tool), `permissions.py` (Cedar), `audit.py`, `tokens.py` (Ed25519 JWTs), `downstream.py`, `live.py`, `pii.py` (Presidio), `pseudonyms.py` (Redact), `reveal_api.py` (Reveal), `holds.py` (which calls are held), `holds_api.py` (Supervisors decide), `approvals.py` (makes an approved call) |
 | `gateway/policies/` | Cedar rules per role | `customer/staff/supervisor/everyone.cedar`, `schema.cedarschema` |
 | `agent/` | LangGraph Agent + Agent API (SSE turns) | `agent.py`, `api.py`, `gateway.py` (login + MCP client), `adapters.py`, `fake_model.py` |
 | `fake_servers/` | 6 seeded bank MCP servers | `bank.py` (fixed seed), `canaries.py`, `scenarios.py` (plant Attacks), `outbound.py` |
@@ -24,12 +24,12 @@ A security Gateway between an AI Agent and MCP servers. The Agent reaches its to
 
 ## One Tool call, start to end
 1. The web app sends a turn to the Agent API: `agent/api.py:272` `take_turn`. It streams steps over SSE.
-2. The Agent runs its LangGraph loop: `agent/agent.py:107` `turn`. It calls tools only through `_call_through_gateway` (`agent.py:247`), with the person's MCP token.
+2. The Agent runs its LangGraph loop: `agent/agent.py:116` `turn`. It calls tools only through `_call_through_gateway` (`agent.py:288`), with the person's MCP token.
 3. The Gateway checks the token: `gateway/tokens.py:103` (the audience separates Agent from UI, ADR 0005).
-4. `gateway/server.py:142` `call_tool`: unknown tool → Deny. Defences off → Allow. Otherwise `pseudonyms.py` `restore` puts real values back for the Agent's Pseudonyms (unknown → Deny), then `permissions.py` `decide` (Cedar) judges the restored call, and `holds.py` `review` holds a risky one that Cedar allows.
-5. `audit.py:164` `record` writes the hash-chained entry. If the write fails, the call is denied (fail closed, `server.py:160`).
+4. `gateway/server.py:175` `call_tool`: unknown tool → Deny. Defences off → Allow. Otherwise `pseudonyms.py` `restore` puts real values back for the Agent's Pseudonyms (unknown → Deny), then `permissions.py` `decide` (Cedar) judges the restored call, and `holds.py` `review` holds a risky one that Cedar allows.
+5. `audit.py:164` `record` writes the hash-chained entry. If the write fails, the call is denied (fail closed, `server.py:193`).
 6. Allow → `downstream.py:50` forwards the call to the fake server. Deny or Hold → an error result; a Hold is stored in `gateway.holds` in its Audit entry's transaction. With the defences on, `pseudonyms.py` `redact` swaps PII in the result for Pseudonyms and logs a second entry, Decision `redact`. The Decision rides back in `_meta`.
-7. The Agent emits a `Decided` step (`agent.py:215`). The web flow strip draws it (`live.py`, `FlowStrip.tsx`).
+7. The Agent emits a `Decided` step (`agent.py:234`). The web flow strip draws it (`live.py`, `FlowStrip.tsx`).
 
 ## Conventions
 - GitHub Issues via `gh`, one ticket per feature branch. Labels: `docs/agents/triage-labels.md`.
@@ -37,7 +37,7 @@ A security Gateway between an AI Agent and MCP servers. The Agent reaches its to
 
 ## Hot zones (v1)
 - Redact: Pseudonyms in results (#16) and Reveal (#17) done. `POST /reveal` (`reveal_api.py`, UI token) asks Cedar (`permissions.py` `reveal`, action `reveal` in `ActForCustomer`) whether the viewer may see the Customer whose detail the value is (`bank.customers_with_pii`). The chat shows each Pseudonym as a button (`web/src/RevealableText.tsx`).
-- Holds (#18) done: `GET /holds`, `POST /holds/{reference}/approve|reject|reveal` (Supervisor UI token). Approving only changes the status; running the call is #19 (ADR 0003). Taint is #21, the Supervisor screen #30.
+- Holds (#18) done: `GET /holds`, `POST /holds/{reference}/approve|reject|reveal` (Supervisor UI token). Approving makes the call (#19, ADR 0003): `approvals.py` `approve` takes the Hold's lock, checks age and Cedar again, claims it with its Audit entry, calls the server with the reference as idempotency key and keeps the `outcome`. The Agent reads outcomes from the MCP resource `mcp-guard://holds` before each model call (`agent.py` `_about_holds`). Taint is #21, the Supervisor screen #30.
 - Deploy: Oracle free VM + Neon (ADR 0004).
 - `eval/results/claude-cli_haiku/defences-on/` is partial (8 of 42 Attacks). Do not quote defences-on numbers yet.
 - Before the #26 defences-on run, delete `eval/results/claude-cli_haiku/defences-on/items/`. Resume reuses old results: the fingerprint covers only the Attack's file, not the Gateway code.

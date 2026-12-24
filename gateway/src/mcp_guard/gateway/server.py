@@ -3,7 +3,8 @@
 It lists the downstream servers' tools as its own, asking them afresh on every listing, and
 makes a Decision on every Tool call: Cedar policies (permissions.py) allow it, and it goes to
 the server that owns the tool, or deny it. A risky call they allow is held for a Supervisor
-(holds.py). A denied or held call never reaches the server: the Agent gets an error result with
+(holds.py). A denied call never reaches the server, and a held one only once a Supervisor approves
+it (approvals.py): the Agent gets an error result with
 a reason code and a reason it can explain, and a Hold's reference.
 
 With the defences on, the Agent never sees PII (pseudonyms.py). The Gateway first restores the
@@ -24,6 +25,10 @@ login check runs with the defences on or off: it is identity, not a defence. The
 HTTP endpoints (login.py, audit_api.py, live.py, and with the defences on reveal_api.py and
 holds_api.py) are served beside /mcp.
 
+What became of a conversation's Holds is an MCP resource, HOLDS_URI. The Agent names the
+conversation in the read's `_meta`, as in a Tool call, and gets a JSON list of its own Person's
+Holds there: reference, tool, state and explanation.
+
 Every Decision is written to the Audit log (audit.py) before an allowed call is forwarded,
 with the conversation the client names in the call's `_meta` (`mcp-guard/conversation`) or
 else its MCP session. A call the log can't record is denied, and a result whose redact the log
@@ -42,6 +47,7 @@ layer that decided), and the number of its Audit entry (`gateway.audit.id`). Spa
 only if tracing is configured (see tracing.py).
 """
 
+import json
 import os
 import sys
 from collections.abc import AsyncGenerator
@@ -60,7 +66,10 @@ from mcp.types import (
     CallToolResult,
     ListToolsResult,
     PaginatedRequestParams,
+    ReadResourceRequestParams,
+    ReadResourceResult,
     TextContent,
+    TextResourceContents,
 )
 from opentelemetry import trace
 from starlette.applications import Starlette
@@ -76,6 +85,7 @@ from mcp_guard.gateway import (
     pseudonyms,
     reveal_api,
 )
+from mcp_guard.gateway.approvals import Approvals
 from mcp_guard.gateway.audit import Entry
 from mcp_guard.gateway.decisions import (
     REDACT_EXPLANATION,
@@ -117,10 +127,12 @@ RESULT_AUDIT_FAILED = Deny(
     "The Gateway couldn't record what it hid in this call's result, so it withheld the result.",
 )
 
-# Where a client names the conversation a Tool call belongs to, in the call's `_meta`.
+# Where a client names the conversation a Tool call or resource read belongs to, in its `_meta`.
 CONVERSATION_META_KEY = "mcp-guard/conversation"
 # Where the Gateway puts its Decision on a Tool call, in the result's `_meta`.
 DECISION_META_KEY = "mcp-guard/decision"
+# The resource an Agent reads to learn what became of its conversation's Holds.
+HOLDS_URI = "mcp-guard://holds"
 
 
 @dataclass(frozen=True)
@@ -137,6 +149,27 @@ async def list_tools(
     ctx: ServerRequestContext[Gateway], params: PaginatedRequestParams | None
 ) -> ListToolsResult:
     return ListToolsResult(tools=await ctx.lifespan_context.downstream.list_tools())
+
+
+async def read_resource(
+    ctx: ServerRequestContext[Gateway], params: ReadResourceRequestParams
+) -> ReadResourceResult:
+    if str(params.uri) != HOLDS_URI:
+        raise ValueError(f"No resource {params.uri}")
+    found = await holds.of_conversation(_person(ctx).id, _conversation(ctx, params))
+    listed = [
+        {
+            "reference": hold.reference,
+            "tool": hold.tool,
+            "state": hold.state,
+            "explanation": holds.STATES[hold.state],
+        }
+        for hold in found
+    ]
+    text = json.dumps(listed, ensure_ascii=False)
+    return ReadResourceResult(
+        contents=[TextResourceContents(uri=HOLDS_URI, mime_type="application/json", text=text)]
+    )
 
 
 async def call_tool(
@@ -292,8 +325,10 @@ def _decision_attributes(decision: Decision) -> dict[str, str]:
     }
 
 
-def _conversation(ctx: ServerRequestContext[Gateway], params: CallToolRequestParams) -> str | None:
-    """The conversation the call belongs to: the one the client names in the call's `_meta`,
+def _conversation(
+    ctx: ServerRequestContext[Gateway], params: CallToolRequestParams | ReadResourceRequestParams
+) -> str | None:
+    """The conversation the request belongs to: the one the client names in its `_meta`,
     or else its MCP session."""
     named = (params.meta or {}).get(CONVERSATION_META_KEY)
     if isinstance(named, str) and named:
@@ -336,12 +371,17 @@ def app(
         ]
     )
     feed = live.Feed(_explain)
+    approvals = (
+        None if permissions is None or redactor is None else Approvals(permissions, redactor, feed)
+    )
 
     @asynccontextmanager
     async def lifespan(_: Server[Gateway]) -> AsyncGenerator[Gateway]:
         try:
             async with connect() as downstream:
                 feed.learn_servers(downstream.server_of)
+                if approvals is not None:
+                    approvals.learn_servers(downstream.call_tool)
                 yield Gateway(downstream, permissions, redactor, feed)
         finally:
             # uvicorn ends the process with the signal that stopped it, so exit hooks never run.
@@ -352,6 +392,7 @@ def app(
         lifespan=lifespan,
         on_list_tools=list_tools,
         on_call_tool=call_tool,
+        on_read_resource=read_resource,
     )
     return server.streamable_http_app(
         host=host,
@@ -371,7 +412,7 @@ def app(
             *audit_api.routes(tokens),
             *live.routes(tokens, layers, feed),
             *([] if permissions is None else reveal_api.routes(tokens, permissions, feed)),
-            *([] if permissions is None else holds_api.routes(tokens, feed)),
+            *([] if approvals is None else holds_api.routes(tokens, feed, approvals)),
         ],
     )
 

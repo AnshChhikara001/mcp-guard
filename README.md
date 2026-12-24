@@ -96,7 +96,9 @@ curl -s -X POST localhost:8000/holds/H-3f9a1c2e/approve -H "Authorization: Beare
 curl -s -X POST localhost:8000/holds/H-3f9a1c2e/reveal -H "Authorization: Bearer $UI_TOKEN" -d '{"pseudonym": "<EMAIL_1>"}'
 ```
 
-A Hold shows its arguments with their Pseudonyms; `/reveal` shows a Supervisor the real value of one the Hold names. Each Hold is decided once. The Hold, each decision on it and each reveal is written together with its Audit entry, or not at all. Approving a Hold doesn't make the call yet ([ADR-0003](docs/adr/0003-approved-holds-run-at-approval.md) says how it will).
+A Hold shows its arguments with their Pseudonyms; `/reveal` shows a Supervisor the real value of one the Hold names. The Hold, each decision on it and each reveal is written together with its Audit entry, or not at all.
+
+Approving a Hold makes its call before the request answers, exactly once even if two approvals arrive together ([ADR-0003](docs/adr/0003-approved-holds-run-at-approval.md)). First the Gateway checks again that the Hold is under 24 hours old and that the policies still allow the call. The Hold's reference goes along as the idempotency key, so if the answer is lost, approving again can't pay a refund or send an email twice. On the person's next turn the Agent tells them what became of it.
 
 ### Audit log
 

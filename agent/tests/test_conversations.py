@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 
 import httpx
 import pytest
-from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 from langchain_core.messages.tool import tool_call
 from mcp.types import Tool
 
@@ -173,3 +173,35 @@ async def test_with_the_defences_on_the_model_and_the_agents_memory_get_pseudony
     assert "<PHONE_1>" in remembered
     assert [c.value for c in CANARIES if c.value in remembered] == []
     assert "Ananya Iyer" not in remembered
+
+
+async def test_the_turn_after_a_supervisor_approves_tells_the_customer_the_outcome(
+    guarded_bank: WritableBank, database_url: str
+) -> None:
+    def script(messages: Sequence[BaseMessage]) -> AIMessage:
+        """Asks for a large refund, then repeats what its instructions say about Holds."""
+        if isinstance(messages[-1], HumanMessage) and "refund" in messages[-1].text:
+            refund = {"transaction_id": "T00028", "amount_paise": 12_500_00, "idempotency_key": "k"}
+            return AIMessage("", tool_calls=[tool_call(name="refund", args=refund, id="r")])
+        lines = messages[0].text.splitlines()
+        return AIMessage("\n".join(line for line in lines if "H-" in line) or "No Holds.")
+
+    gateway = guarded_bank.gateway
+    async with agent_for(ScriptedModel(script), gateway, database_url, "C002") as agent:
+        before = await agent.ask("conversation-hold", "Hello")
+        asked = await agent.ask("conversation-hold", "Please refund T00028")
+        login = httpx.post(f"{gateway.base_url}/demo/login", json={"person": "S004"}).json()
+        supervisor = {"Authorization": f"Bearer {login['ui_token']}"}
+        [hold] = httpx.get(f"{gateway.base_url}/holds", headers=supervisor).json()["holds"]
+        httpx.post(
+            f"{gateway.base_url}/holds/{hold['reference']}/approve", headers=supervisor
+        ).raise_for_status()
+        told = await agent.ask("conversation-hold", "Any news?")
+        elsewhere = await agent.ask("another-conversation", "Any news?")
+
+    assert before == elsewhere == "No Holds."
+    assert "still waits for a Supervisor" in asked
+    assert told == (
+        f"- Hold {hold['reference']} (refund): a Supervisor approved it and the call was made"
+        " successfully."
+    )
