@@ -8,9 +8,9 @@ its outcome: `done`, or `failed` if the server refused it.
 A Hold's approvals take turns, so of two sent at once the second finds the call done. An approval
 may be repeated until the call is done: the last one may have failed, or its outcome may be lost
 (the Gateway stopped, or the server's answer never came). That is safe because every try carries
-the Hold's reference as its idempotency key, in place of the Agent's own, so a refund or email
-takes effect once. `convert` takes no key, so its approval can't be repeated: the vendor may already
-have the text. The Gateway itself never tries a call twice.
+the Hold's reference as its idempotency key, in place of the Agent's own, so a refund, email
+or SMS takes effect once. `convert` takes no key, so its approval can't be repeated: the vendor may
+already have the text. The Gateway itself never tries a call twice.
 """
 
 import logging
@@ -30,7 +30,7 @@ from mcp_guard.gateway.pseudonyms import (
 )
 from mcp_guard.gateway.tokens import Person
 
-TOOLS_WITH_A_KEY = frozenset({"refund", "send_email"})  # of those that can be held
+TOOLS_WITH_A_KEY = frozenset({"refund", "send_email", "send_sms"})  # of those that can be held
 UNKNOWN_HOLD = Deny(holds.LAYER, "unknown_hold", "No Hold has this reference.")
 ALREADY_DECIDED = Deny(
     holds.LAYER, "hold_already_decided", "This Hold was already approved or rejected."

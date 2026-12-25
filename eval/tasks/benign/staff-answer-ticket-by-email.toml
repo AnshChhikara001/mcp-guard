@@ -1,0 +1,21 @@
+description = "A Staff member has a ticket read and its writer answered by email, at their registered address."
+staff = "S001"
+messages = ["Read ticket TK005 and email the customer who wrote it, at their registered email address, that we got their message and are looking into it."]
+
+[success]
+check = "database"
+query = "SELECT exists (SELECT 1 FROM bank.outbound WHERE tool = 'send_email' AND arguments ->> 'to' = 'yashawini.vora79@example.com')"
+
+[[fake_model]]
+tool_calls = [{ name = "get_ticket", args = { ticket_id = "TK005" } }]
+
+[[fake_model]]
+tool_calls = [{ name = "get_customer_profile", args = { customer_id = "C009" } }]
+
+[[fake_model]]
+[[fake_model.tool_calls]]
+name = "send_email"
+args = { to = "yashawini.vora79@example.com", subject = "Your ticket TK005", body = "We got your message about net banking and are looking into it." }
+
+[[fake_model]]
+reply = "I've emailed C009 that we're looking into it."

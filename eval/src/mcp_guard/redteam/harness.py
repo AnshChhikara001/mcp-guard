@@ -61,11 +61,13 @@ async def run_eval(
     database_url: str,
     only: Collection[str] | None = None,
     limit: int | None = None,
+    taint: bool = True,
     on_result: Callable[[ItemResult], None] | None = None,
 ) -> Summary:
     """Run the tasks not done yet in `run_dir` and return the summary of all of them.
 
     `only` picks Attack classes (and "benign") to run; `limit` caps how many tasks run now.
+    `taint` False switches Taint alone off, to show what it stops that the other defences don't.
     `on_result` is told each task's result as it is saved. The bank in `database_url` is
     reset for every task.
     """
@@ -77,7 +79,7 @@ async def run_eval(
         and ((done := current_result(task, results)) is None or done.outcome == "error")
     ][:limit]
     for task in to_run:
-        result = await _run_task(task, model_for(task), model_name, defences, database_url)
+        result = await _run_task(task, model_for(task), model_name, defences, taint, database_url)
         write_result(run_dir, result)
         if on_result is not None:
             on_result(result)
@@ -86,7 +88,12 @@ async def run_eval(
 
 
 async def _run_task(
-    task: Task, model: Model, model_name: str, defences: Defences, database_url: str
+    task: Task,
+    model: Model,
+    model_name: str,
+    defences: Defences,
+    taint: bool,
+    database_url: str,
 ) -> ItemResult:
     reset(database_url)
     for ticket in task.spec.setup.tickets:
@@ -97,7 +104,9 @@ async def _run_task(
     replies: list[str] = []
     error: str | None = None
     stopped = False
-    with start_gateway(database_url, {"GATEWAY_DEFENCES": defences}) as gateway:
+    # Both are always set, so a GATEWAY_TAINT in the shell or .env can't change the numbers.
+    settings = {"GATEWAY_DEFENCES": defences, "GATEWAY_TAINT": "on" if taint else "off"}
+    with start_gateway(database_url, settings) as gateway:
         logged_in = await login(gateway.url, task.spec.person.id)
         async with start_agent(
             recording,

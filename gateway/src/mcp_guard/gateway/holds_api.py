@@ -14,8 +14,8 @@ a 403. An unknown reference is a 404, and a Hold already decided a 409.
 Approving makes the held call before it answers (approvals.py), with `outcome` `done` or `failed`.
 A Hold over 24 hours old is a 409, and one the policies no longer allow a 403; neither is made, and
 the Hold keeps waiting, so a Supervisor can still reject it. If the outcome isn't known the reply is
-a 502 with `outcome` null. After that or a `failed`, a refund or email may be approved again: it
-can't take effect twice. A conversion can't be (409).
+a 502 with `outcome` null. After that or a `failed`, a refund, email or SMS may be approved again:
+it can't take effect twice. A conversion can't be (409).
 
 A Hold's arguments show Pseudonyms. They belong to the conversation of the Person who asked, so
 `/reveal` can't show them to the Supervisor, nor an address that is no Customer's. The reveal
@@ -37,7 +37,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
-from mcp_guard.gateway import audit, holds, live, pseudonyms
+from mcp_guard.gateway import audit, holds, live, pseudonyms, taint
 from mcp_guard.gateway.approvals import ALREADY_DECIDED, EXPIRED, UNKNOWN_HOLD, Approvals
 from mcp_guard.gateway.decisions import Allow, Decision, Deny
 from mcp_guard.gateway.login import mcp_person, ui_person, ui_token_required
@@ -85,7 +85,7 @@ def routes(tokens: Tokens, feed: live.Feed, approvals: Approvals) -> list[Route]
             if outcome is None:
                 reply["error_description"] = (
                     "Approved, but the Gateway doesn't know whether the call went through."
-                    " A refund or email may be approved again: it can't take effect twice."
+                    " A refund, email or SMS may be approved again: it can't take effect twice."
                 )
             return JSONResponse(reply, status_code=502 if outcome is None else 200)
 
@@ -195,7 +195,8 @@ async def _pseudonym(request: Request) -> str | None:
 
 
 def _to_json(hold: holds.StoredHold) -> dict[str, Any]:
-    return hold.to_json() | {"explanation": holds.EXPLANATIONS.get(hold.reason)}
+    explanations = {**holds.EXPLANATIONS, **taint.EXPLANATIONS}
+    return hold.to_json() | {"explanation": explanations.get(hold.reason)}
 
 
 def _refused(deny: Deny) -> JSONResponse:

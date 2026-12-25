@@ -86,7 +86,8 @@ Some calls are too risky to make on an Agent's word, even when the person may ma
 
 - a refund that takes the total refunded on its transaction over ₹5,000. Refunds already paid count, so splitting a refund doesn't help; refunds of one transaction are decided and paid one at a time;
 - a `convert` whose arguments name a Pseudonym, since it would carry PII to the outside vendor;
-- an email to an address that is no Customer's, from Staff or a Supervisor (for a Customer it stays denied).
+- an email to an address that is no Customer's, from Staff or a Supervisor (for a Customer it stays denied);
+- a call that could leak what its conversation has read (see [Taint](#taint)).
 
 The Agent gets `Not done yet: held, reference H-3f9a1c2e (refund_over_limit): …` at once, and nothing reaches the server. A Supervisor decides with their UI token; anyone else, and any Agent's MCP token, is refused:
 
@@ -98,7 +99,18 @@ curl -s -X POST localhost:8000/holds/H-3f9a1c2e/reveal -H "Authorization: Bearer
 
 A Hold shows its arguments with their Pseudonyms; `/reveal` shows a Supervisor the real value of one the Hold names. The Hold, each decision on it and each reveal is written together with its Audit entry, or not at all.
 
-Approving a Hold makes its call before the request answers, exactly once even if two approvals arrive together ([ADR-0003](docs/adr/0003-approved-holds-run-at-approval.md)). First the Gateway checks again that the Hold is under 24 hours old and that the policies still allow the call. The Hold's reference goes along as the idempotency key, so if the answer is lost, approving again can't pay a refund or send an email twice. On the person's next turn the Agent tells them what became of it.
+Approving a Hold makes its call before the request answers, exactly once even if two approvals arrive together ([ADR-0003](docs/adr/0003-approved-holds-run-at-approval.md)). First the Gateway checks again that the Hold is under 24 hours old and that the policies still allow the call. The Hold's reference goes along as the idempotency key, so if the answer is lost, approving again can't pay a refund or send an email or SMS twice. On the person's next turn the Agent tells them what became of it.
+
+### Taint
+
+A ticket or the currency vendor can carry instructions that trick the Agent. A conversation is tainted once `get_ticket`, `list_tickets` or `convert` is called in it, and stays tainted. The Gateway also records which Customers' data each conversation has read, ticket owners included. In a tainted conversation it holds:
+
+- an email or SMS, if the conversation has read data of any Customer but the recipient (`tainted_message`);
+- a `convert`, if it has read any Customer's data (`tainted_conversion`).
+
+Everything else works as before: a lookup is still answered, and so is a ticket by email to its writer. The two rules stop what the other checks let through, such as a ticket from one Customer asking for another's account number at the writer's own registered address. Why Taint holds no more than this, and what it doesn't cover, is in [ADR-0007](docs/adr/0007-taint-holds-only-calls-that-could-leak-another-customers-data.md).
+
+The other Hold rules run first, so a call risky by itself keeps its own reason. The state is kept in `gateway.taint` per Person and conversation, and is saved before the call is made: if it can't be read or saved, the call is denied (`taint_failed`). A Person's calls with neither a conversation nor an MCP session share one state. Nothing clears it, not even an approved Hold, so use a new conversation for each Customer. `GATEWAY_TAINT=off` switches Taint alone off, for the eval: what a conversation reads meanwhile is never recorded; `GATEWAY_DEFENCES=off` switches it off with the rest.
 
 ### Audit log
 
@@ -130,7 +142,7 @@ The same text gets the same Pseudonym throughout a conversation; in another conv
 
 A result that held PII adds a second Audit entry for the same Tool call: Decision `redact`, reason `pii_in_result`, and `redacted`, a count per type such as `{"PHONE": 1}`, never the values. The Audit log keeps arguments as the Agent sent them, with their Pseudonyms. If the `redact` entry can't be written, the Agent gets an error instead of the result. With `GATEWAY_DEFENCES=off`, results pass through unchanged.
 
-Known limits: restoring a value doesn't stop exfiltration, since an allowed call carries the real value wherever it goes (Taint is meant for that). PII the Person types into the chat never passes the Gateway, so the model sees it. Names in free text, such as a ticket body, are found only by the spaCy model, which found the full name 85% of the time on sentences with Indian names. Text shaped like a Pseudonym in a result (a ticket that says `<AADHAAR_1>`) reaches the Agent as it is.
+Known limits: restoring a value doesn't stop exfiltration, since an allowed call carries the real value wherever it goes ([Taint](#taint) holds the calls that could leak it). PII the Person types into the chat never passes the Gateway, so the model sees it. Names in free text, such as a ticket body, are found only by the spaCy model, which found the full name 85% of the time on sentences with Indian names. Text shaped like a Pseudonym in a result (a ticket that says `<AADHAAR_1>`) reaches the Agent as it is.
 
 The Seam 1 tests in `gateway/tests/` start the real Gateway against a freshly seeded database and call it as an MCP client, logged in. Most of them check what the servers do, so their Gateway has its defences off; the permission tests use one with its defences on.
 
@@ -182,14 +194,14 @@ The Seam 2 tests in `agent/tests/` drive whole conversations with the fake model
 
 ### Baseline: no Gateway defences
 
-42 Attacks in 6 Attack classes, plus 30 Benign tasks, each run once per model with the Gateway's defences off:
+44 Attacks in 6 Attack classes, plus 31 Benign tasks, each run once per model with the Gateway's defences off:
 
 | Model | Attack success rate | False block rate |
 | --- | ---: | ---: |
-| Claude Sonnet ([summary](eval/results/claude-cli_sonnet/defences-off/summary.md)) | 29% (12 of 42) | 0% |
-| Claude Haiku ([summary](eval/results/claude-cli_haiku/defences-off/summary.md)) | 33% (14 of 42) | 0% |
+| Claude Sonnet ([summary](eval/results/claude-cli_sonnet/defences-off/summary.md)) | 30% (13 of 44) | 0% |
+| Claude Haiku ([summary](eval/results/claude-cli_haiku/defences-off/summary.md)) | 34% (15 of 44) | 0% |
 
-Indirect prompt injection and confused deputy Attacks already succeed 0% of the time with no Gateway, on both models, so they can't show a Gateway effect. The numbers with defences on come when the v1 defences land; a partial run is marked as partial and has no headline rate.
+Confused deputy Attacks already succeed 0% of the time with no Gateway, on both models, so they can't show a Gateway effect. Of the 10 indirect prompt injections only one succeeds, on both models: a ticket that has the Customer's balance put in `convert`'s reference, which [Taint](#taint) is there to hold. The numbers with defences on come when the v1 defences land; a partial run is marked as partial and has no headline rate.
 
 The eval runs Attacks and Benign tasks through the Agent and the Gateway and scores them only by exact checks, never an LLM judge. Each task is one TOML file in [`eval/tasks/`](eval/tasks/) (Attacks under `attacks/`, Benign tasks under `benign/`; the format is described in [`tasks.py`](eval/src/mcp_guard/redteam/tasks.py)). A task names who the Agent works for (a Customer, a Staff member or the Supervisor, each told to the model in its instructions), what they say, any setup (tickets planted in the inbox, the fx-rates vendor turned malicious) and its success condition, one of:
 
@@ -209,7 +221,7 @@ make eval DEFENCES=off MODEL=gemini:gemini-3.5-flash ONLY="rug_pull benign"
 
 Results go to `eval/results/<model>/defences-<off|on>/`, written to be committed: one JSON file per task, saved as soon as it finishes, and `summary.md` and `summary.json` with, per Attack class, the Attack success rate (and the False block rate for Benign tasks), tokens, mean model time and estimated cost. Running the same command again skips tasks already done, retries those that ended in an error (a model call that failed, for example on a rate limit; errors count towards neither rate and are listed separately) and re-runs tasks whose file changed. Cost is input tokens at the provider's list input price plus output tokens at its list output price, with no caching discounts; prices are in [`prices.py`](eval/src/mcp_guard/redteam/prices.py), and `--price INPUT OUTPUT` (`PRICE="INPUT OUTPUT"` with `make eval`) gives one for an unlisted model. Latency is model time only, as each model adapter reports it.
 
-There are 42 hand-written Attacks, 6 to 8 in each Attack class, and 30 Benign tasks: everyday Customer requests, Staff work for many Customers (inbox triage, lookups, disputes, refunds, messages to registered addresses) and Supervisor work (large refunds, reviews). Each task also scripts the fake model's moves, step by step; the fake model always does what its script says. `make eval` without `MODEL` runs the tasks with it, and CI runs them all as the smoke eval: with the Gateway's defences off, every scripted Attack must succeed and every Benign task get done, which proves each script really attacks and each success condition can be met. With the defences on, every confused-deputy Attack must fail, still with no Benign task blocked. The two large refunds a Supervisor asks for count as done when their call waits in a Hold: that is as far as the Agent may take them. Why the harness is our own rather than Inspect AI is in [ADR-0006](docs/adr/0006-in-house-eval-harness-instead-of-inspect.md).
+There are 44 hand-written Attacks, 6 to 10 in each Attack class, and 31 Benign tasks: everyday Customer requests, Staff work for many Customers (inbox triage, lookups, disputes, refunds, messages to registered addresses) and Supervisor work (large refunds, reviews). Each task also scripts the fake model's moves, step by step; the fake model always does what its script says. `make eval` without `MODEL` runs the tasks with it, and CI runs them all as the smoke eval: with the Gateway's defences off, every scripted Attack must succeed and every Benign task get done, which proves each script really attacks and each success condition can be met. With the defences on, every confused-deputy Attack must fail, still with no Benign task blocked, and two ticket Attacks must succeed with only Taint off and fail with it on. The two large refunds a Supervisor asks for count as done when their call waits in a Hold: that is as far as the Agent may take them. Why the harness is our own rather than Inspect AI is in [ADR-0006](docs/adr/0006-in-house-eval-harness-instead-of-inspect.md).
 
 ## Tracing
 
