@@ -37,7 +37,7 @@ The chat UI showing a viewer the real value behind one Pseudonym in their own co
 _Avoid_: Unmask, de-anonymise, decrypt
 
 **Taint**:
-The state of a conversation after the Agent has read untrusted content; while tainted, any Tool call that could send data outside the bank is held.
+The state of a conversation, for the rest of its life, once a tool that returns untrusted content (a ticket, the ticket inbox, the currency vendor) has answered in it. While tainted, a Tool call that could give someone another Customer's data is held: a message, if the conversation read data of any Customer but its recipient, and a conversion, if it read any Customer's data.
 _Avoid_: Contaminated, flagged, unsafe
 
 **Pinned tool**:

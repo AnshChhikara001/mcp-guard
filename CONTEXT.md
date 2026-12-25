@@ -1,6 +1,6 @@
 # CONTEXT: mcp-guard
 
-A cold-session map. Read it before the code. Terms: `GLOSSARY.md`. Decisions: `docs/adr/0001`–`0006`. Review rules: `CODING_STANDARDS.md`.
+A cold-session map. Read it before the code. Terms: `GLOSSARY.md`. Decisions: `docs/adr/0001`–`0007`. Review rules: `CODING_STANDARDS.md`.
 
 ## Purpose
 A security Gateway between an AI Agent and MCP servers. The Agent reaches its tools only through the Gateway. The Gateway decides every Tool call (Cedar permissions) and records it in a hash-chained Audit log. A fake Indian bank (6 MCP servers) is the target. The Red-team eval measures attacks with defences off and on.
