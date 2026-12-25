@@ -15,16 +15,18 @@ transaction take turns, from the Decision until the refund is paid.
 
 Holds live in Postgres, in `gateway.holds` beside the Audit log. keep() writes a Hold in the
 same transaction as its Audit entry, so neither exists without the other. A Hold keeps its
-arguments as sent, with their Pseudonyms, like the log does. A Supervisor decides each Hold
-once (holds_api.py): decide() changes the status only while it is `waiting`.
+arguments as sent, with their Pseudonyms, like the log does. A Supervisor approves or rejects it
+(holds_api.py). An approved call is made at once (approvals.py), and finish() keeps its outcome.
+of_conversation() is what an Agent may read back: what became of its own conversation's Holds.
 """
 
 import os
+import re
 import secrets
 from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import asdict, dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, Literal, LiteralString
 
 import psycopg
@@ -41,6 +43,8 @@ CONNECT_TIMEOUT_SECONDS = 5
 LAYER = "hold"
 LAYER_NAME = "Holds"
 REFUND_LIMIT_PAISE = 5_000_00  # exactly this much is still allowed
+REFERENCE = re.compile(r"H-[0-9a-f]{8}")
+MAX_AGE = timedelta(hours=24)  # an older Hold can't be approved
 
 REFUND_OVER_LIMIT = "refund_over_limit"
 PII_TO_VENDOR = "pii_to_vendor"
@@ -50,6 +54,11 @@ AMOUNT_UNREADABLE = Deny(
     "amount_unreadable",
     "The amount to refund must be a whole number of paise, so the Gateway can check it against"
     " the limit.",
+)
+RESERVED_KEY = Deny(
+    LAYER,
+    "reserved_key",
+    "An idempotency key that looks like a Hold's reference is kept for the Gateway. Use another.",
 )
 HOLD_FAILED = Deny(
     LAYER,
@@ -65,6 +74,7 @@ EXPLANATIONS: Mapping[str, str] = {
     EMAIL_OUTSIDE_BANK: "This address is no Customer's registered email, so an email to it needs a"
     " Supervisor's approval.",
     AMOUNT_UNREADABLE.reason: AMOUNT_UNREADABLE.explanation,
+    RESERVED_KEY.reason: RESERVED_KEY.explanation,
     HOLD_FAILED.reason: HOLD_FAILED.explanation,
 }
 
@@ -88,18 +98,37 @@ CREATE TABLE IF NOT EXISTS gateway.holds (
     decided_by   text,
     decided_at   timestamptz
 );
+
+-- Added when approving began to make the call; a table made before gets the column here.
+ALTER TABLE gateway.holds ADD COLUMN IF NOT EXISTS outcome text
+    CHECK (outcome IN ('done', 'failed'));
 """
 
+# A Hold's status and outcome in one word.
+type State = Literal["waiting", "expired", "rejected", "done", "failed", "unknown"]
+
+# What the Agent reads about a Hold, by its state. Only the Gateway's own words: a server's
+# answer could carry instructions, and the Agent shows these to its model as trusted text.
+STATES: Mapping[State, str] = {
+    "waiting": "still waits for a Supervisor, so the call hasn't been made.",
+    "expired": "expired: no Supervisor approved it within 24 hours, so the call won't be made.",
+    "rejected": "a Supervisor rejected it, so the call won't be made.",
+    "done": "a Supervisor approved it and the call was made successfully.",
+    "failed": "a Supervisor approved it, but the call failed.",
+    "unknown": "a Supervisor approved it, but whether the call went through isn't known yet.",
+}
 
 COLUMNS: LiteralString = (
-    "reference, audit_id, created_at, person, role, conversation, tool, arguments, reason, status"
+    "reference, audit_id, created_at, person, role, conversation, tool, arguments, reason, status,"
+    " outcome"
 )
 
 type Decided = Literal["approved", "rejected"]
+type Outcome = Literal["done", "failed"]
 
 
 class AlreadyDecided(Exception):
-    """The Hold isn't waiting any more."""
+    """The Hold can't be approved, or rejected, any more."""
 
 
 @dataclass(frozen=True)
@@ -116,7 +145,20 @@ class StoredHold:
     tool: str
     arguments: dict[str, Any]
     reason: str
-    status: str  # waiting, approved or rejected
+    status: Literal["waiting", "approved", "rejected"]
+    outcome: Outcome | None  # of the approved call; None if not made, or not known
+
+    @property
+    def expired(self) -> bool:
+        return datetime.now(UTC) - self.created_at > MAX_AGE
+
+    @property
+    def state(self) -> State:
+        if self.status == "waiting":
+            return "expired" if self.expired else "waiting"
+        if self.status == "approved":
+            return self.outcome or "unknown"
+        return self.status
 
     def to_json(self) -> dict[str, Any]:
         return asdict(self) | {"created_at": self.created_at.astimezone(UTC).isoformat()}
@@ -140,6 +182,10 @@ async def review(
     `sent` are the arguments as the Agent sent them, and `arguments` the real ones, with
     Pseudonyms restored.
     """
+    # An approved call is made with its Hold's reference as key (approvals.py). An Agent, which is
+    # told the reference, could use that key up first, and the approved call would then fail.
+    if REFERENCE.fullmatch(str((arguments or {}).get("idempotency_key"))):
+        return RESERVED_KEY
     match tool:
         case "refund":
             return await _review_refund(arguments or {}, allowed)
@@ -176,14 +222,25 @@ async def one_at_a_time(tool: str, arguments: Mapping[str, object] | None) -> As
     if tool != "refund":
         yield
         return
+    async with _turn(f"refund/{(arguments or {}).get('transaction_id')}"):
+        yield
+
+
+@asynccontextmanager
+async def deciding(reference: str) -> AsyncGenerator[None]:
+    """Waits until no other approval of this Hold is under way, its call included."""
+    async with _turn(f"hold/{reference}"):
+        yield
+
+
+@asynccontextmanager
+async def _turn(name: str) -> AsyncGenerator[None]:
+    """Holds the database's lock called `name`; whoever else asks for it waits."""
     conn = await psycopg.AsyncConnection.connect(
         _database_url(), connect_timeout=CONNECT_TIMEOUT_SECONDS
     )
     try:
-        await conn.execute(
-            "SELECT pg_advisory_xact_lock(hashtext(%s))",
-            (f"refund/{(arguments or {}).get('transaction_id')}",),
-        )
+        await conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (name,))
         yield
     finally:
         # Closing ends the transaction, and with it the lock.
@@ -220,19 +277,38 @@ def keep(
 
 
 def decide(reference: str, status: Decided, supervisor: Person) -> AlsoWrite:
-    """What approves or rejects a waiting Hold, in the transaction of the Audit entry that
-    says so. Raises AlreadyDecided, which undoes the entry too, if the Hold isn't waiting."""
+    """What approves or rejects a Hold, in the transaction of the Audit entry that says so.
+    Raises AlreadyDecided, which undoes the entry too, unless the Hold is waiting, or is approved
+    again before its call is done."""
 
     async def write(conn: psycopg.AsyncConnection[Any], audit_id: int) -> None:
         changed = await conn.execute(
-            "UPDATE gateway.holds SET status = %s, decided_by = %s, decided_at = now()"
-            " WHERE reference = %s AND status = 'waiting'",
-            (status, supervisor.id, reference),
+            # A failed try's outcome goes, or it would still show if this try's outcome is lost.
+            "UPDATE gateway.holds"
+            " SET status = %s, decided_by = %s, decided_at = now(), outcome = NULL"
+            " WHERE reference = %s AND (status = 'waiting'"
+            " OR (status = 'approved' AND %s = 'approved' AND outcome IS DISTINCT FROM 'done'))",
+            (status, supervisor.id, reference, status),
         )
         if changed.rowcount == 0:
             raise AlreadyDecided
 
     return write
+
+
+async def finish(reference: str, outcome: Outcome) -> None:
+    """Keep what became of an approved Hold's call."""
+    async with await psycopg.AsyncConnection.connect(
+        _database_url(), connect_timeout=CONNECT_TIMEOUT_SECONDS
+    ) as conn:
+        await conn.execute(
+            "UPDATE gateway.holds SET outcome = %s WHERE reference = %s", (outcome, reference)
+        )
+
+
+async def of_conversation(person: str, conversation: str | None) -> list[StoredHold]:
+    """The Holds the Person's Agent caused in this conversation, oldest first."""
+    return await _read("person = %s AND conversation = %s", person, conversation)
 
 
 async def waiting() -> list[StoredHold]:

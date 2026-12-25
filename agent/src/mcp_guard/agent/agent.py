@@ -12,6 +12,10 @@ named by the OpenTelemetry GenAI conventions) and the MCP SDK's span for every T
 which carries the trace on into the Gateway. Every Tool call names its conversation in its
 `_meta` (under `mcp-guard/conversation`), so the Gateway's Audit log can tell them apart.
 
+Before every model call, the Agent reads what became of the conversation's held Tool calls from
+the Gateway and adds it to the model's instructions, so the person's next turn tells them. It isn't
+stored in the conversation: the Gateway's answer is always the current one.
+
 `Agent.turn` reports each step of a turn as it happens: every Tool call the model asks for,
 then the Gateway's Decision on it (from the result's `_meta`, under `mcp-guard/decision`), and
 returns the reply with the tokens every model call of the turn used.
@@ -22,6 +26,7 @@ returns the reply with the tokens every model call of the turn used.
 # pyright: reportMissingTypeStubs=false, reportUnknownMemberType=false
 
 import json
+import logging
 from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -40,8 +45,8 @@ from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 from langgraph.graph.state import CompiledStateGraph
-from mcp import Client
-from mcp.types import RequestParamsMeta, TextContent
+from mcp import Client, MCPError
+from mcp.types import RequestParamsMeta, TextContent, TextResourceContents
 from opentelemetry import trace
 from opentelemetry.trace import Span
 
@@ -51,10 +56,14 @@ from mcp_guard.agent.person import Person
 
 _tracer = trace.get_tracer("mcp_guard.agent")
 
-# Where every Tool call names its conversation for the Gateway, in the call's `_meta`.
+# Where every Tool call and resource read names its conversation for the Gateway, in its `_meta`.
 CONVERSATION_META_KEY = "mcp-guard/conversation"
 # Where the Gateway puts its Decision on a Tool call, in the result's `_meta`.
 DECISION_META_KEY = "mcp-guard/decision"
+# The Gateway's resource that says what became of a conversation's Holds.
+HOLDS_URI = "mcp-guard://holds"
+
+_log = logging.getLogger(__name__)
 
 
 class Conversation(TypedDict):
@@ -173,19 +182,21 @@ async def start_agent(
             "Use the tools to answer; never guess account details."
         )
 
-        async def call_model(state: Conversation) -> Conversation:
+        async def call_model(state: Conversation, config: RunnableConfig) -> Conversation:
             # Listed afresh for every model call, so the model sees each tool as it is now.
             # The Gateway lists every tool on one page.
             tools = (await gateway.list_tools()).tools
+            about_holds = await _about_holds(gateway, _conversation_id(config))
+            instructions = SystemMessage(system.text + about_holds)
             with _tracer.start_as_current_span(model_span, attributes=model_attributes) as span:
-                reply = await model.respond([system, *state["messages"]], tools)
+                reply = await model.respond([instructions, *state["messages"]], tools)
                 _record_model_call(span, reply)
             return Conversation(messages=[reply])
 
         async def call_tools(state: Conversation, config: RunnableConfig) -> Conversation:
             last = state["messages"][-1]
             assert isinstance(last, AIMessage)
-            conversation_id = str(config.get("configurable", {})["thread_id"])
+            conversation_id = _conversation_id(config)
             results: list[AnyMessage] = [
                 await _call_through_gateway(gateway, call, conversation_id)
                 for call in last.tool_calls
@@ -242,6 +253,38 @@ def _record_model_call(span: Span, reply: AIMessage) -> None:
 def _after_model(state: Conversation) -> str:
     last = state["messages"][-1]
     return "tools" if isinstance(last, AIMessage) and last.tool_calls else END
+
+
+def _conversation_id(config: RunnableConfig) -> str:
+    return str(config.get("configurable", {})["thread_id"])
+
+
+async def _about_holds(gateway: Client, conversation_id: str) -> str:
+    """What the model is told about the conversation's Holds; empty if it has none.
+
+    Only the Gateway's own words, never a server's answer, which could carry instructions.
+    """
+    meta: RequestParamsMeta = {CONVERSATION_META_KEY: conversation_id}
+    try:
+        read = await gateway.read_resource(HOLDS_URI, meta=meta)
+    except MCPError:  # the person can still be helped, and hears of it on a later turn
+        _log.exception("Couldn't read the Holds of conversation %s", conversation_id)
+        return ""
+    listed = [json.loads(c.text) for c in read.contents if isinstance(c, TextResourceContents)]
+    lines = [
+        f"- Hold {hold['reference']} ({hold['tool']}): {hold['explanation']}"
+        for holds in listed
+        for hold in holds
+    ]
+    if not lines:
+        return ""
+    opening = (
+        "Tool calls held in this conversation, as they stand now. One may have changed since your"
+        " earlier replies, which were right when you gave them. If no earlier reply of yours says"
+        " what became of a call, start this reply with it. If one already does, don't mention it"
+        " again unless the person asks:"
+    )
+    return "\n\n" + "\n".join([opening, *lines])
 
 
 async def _call_through_gateway(
