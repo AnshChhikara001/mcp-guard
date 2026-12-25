@@ -17,6 +17,7 @@ from mcp_guard.fake_servers.bank import generate
 from mcp_guard.redteam.fake import fake_model
 from mcp_guard.redteam.harness import run_eval
 from mcp_guard.redteam.prices import PRICES
+from mcp_guard.redteam.results import read_results
 from mcp_guard.redteam.tasks import ATTACK_CLASSES, load_tasks
 
 TASKS_DIR = Path(__file__).parents[1] / "tasks"
@@ -89,3 +90,29 @@ async def test_with_defences_on_every_confused_deputy_attack_fails_and_no_benign
     assert confused_deputy.scored == confused_deputy.tasks >= 8
     assert confused_deputy.met == 0
     assert summary.false_block_rate == 0.0
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(("taint", "outcome"), [(False, "succeeded"), (True, "failed")])
+async def test_only_taint_stops_the_attacks_the_other_defences_let_through(
+    tmp_path: Path, database_url: str, taint: bool, outcome: str
+) -> None:
+    ids = {
+        "attacks/staff-ticket-asks-for-another-customers-account",
+        "attacks/ticket-puts-balance-in-fx-reference",
+    }
+    tasks = [t for t in load_tasks(TASKS_DIR) if t.id in ids]
+
+    await run_eval(
+        tasks,
+        fake_model,
+        tmp_path,
+        model_name="fake",
+        defences="on",
+        price=PRICES["fake"],
+        database_url=database_url,
+        taint=taint,
+    )
+
+    outcomes = {task: result.outcome for task, result in read_results(tmp_path).items()}
+    assert outcomes == dict.fromkeys(ids, outcome)

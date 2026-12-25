@@ -3,9 +3,10 @@
 It lists the downstream servers' tools as its own, asking them afresh on every listing, and
 makes a Decision on every Tool call: Cedar policies (permissions.py) allow it, and it goes to
 the server that owns the tool, or deny it. A risky call they allow is held for a Supervisor
-(holds.py). A denied call never reaches the server, and a held one only once a Supervisor approves
-it (approvals.py): the Agent gets an error result with
-a reason code and a reason it can explain, and a Hold's reference.
+(holds.py), and so is one that could leak what its conversation has read (taint.py). A denied
+call never reaches the server, and a held one only once a Supervisor approves it (approvals.py):
+the Agent gets an error result with a reason code and a reason it can explain, and a Hold's
+reference.
 
 With the defences on, the Agent never sees PII (pseudonyms.py). The Gateway first restores the
 real values of the Pseudonyms the call names, so Cedar decides on the call as it will be made,
@@ -17,7 +18,8 @@ with their Pseudonyms.
 Run it with `make gateway`, or `uv run mcp-guard-gateway` (GATEWAY_HOST and GATEWAY_PORT
 pick the address; the default is http://127.0.0.1:8000/mcp). GATEWAY_DEFENCES is `on` (the
 default) or `off`, so the Red-team eval can measure the Gateway with and without its
-defences; with them off, no policy is asked and every call is allowed.
+defences; with them off, no policy is asked and every call is allowed. GATEWAY_TAINT, `on` (the
+default) or `off`, switches Taint alone.
 
 Every MCP request must carry the person's MCP token (see tokens.py): the MCP SDK's bearer auth
 refuses one without it, so the Gateway knows the person and role behind every Tool call. The
@@ -84,6 +86,7 @@ from mcp_guard.gateway import (
     login,
     pseudonyms,
     reveal_api,
+    taint,
 )
 from mcp_guard.gateway.approvals import Approvals
 from mcp_guard.gateway.audit import Entry
@@ -142,6 +145,7 @@ class Gateway:
     downstream: Downstream
     permissions: Permissions | None  # None with the defences off
     redactor: Pseudonyms | None  # None with the defences off
+    taint: bool  # whether Taint is on; it needs the other defences
     feed: live.Feed
 
 
@@ -243,9 +247,18 @@ async def _decide(
         return decision, arguments
     try:
         await turn.enter_async_context(holds.one_at_a_time(params.name, arguments))
-        return await holds.review(params.name, params.arguments, arguments, decision), arguments
+        decision = await holds.review(params.name, params.arguments, arguments, decision)
     except (psycopg.Error, OSError):
         return holds.HOLD_FAILED, arguments
+    if not isinstance(decision, Allow) or not gateway.taint:
+        return decision, arguments
+    try:
+        # Last, so it remembers only calls that no other check stops.
+        reading = Conversation(person.id, conversation)
+        decision = await taint.review(reading, params.name, arguments, decision)
+    except (psycopg.Error, OSError):
+        return taint.TAINT_FAILED, arguments
+    return decision, arguments
 
 
 async def _redact(
@@ -306,6 +319,7 @@ def _explain(entry: Entry) -> str | None:
         **holds_api.EXPLANATIONS,
         **pseudonyms.EXPLANATIONS,
         **reveal_api.EXPLANATIONS,
+        **taint.EXPLANATIONS,
         REDACT_REASON: REDACT_EXPLANATION,
     }
     return explanations.get(entry.reason) if entry.reason else None
@@ -354,13 +368,16 @@ def app(
     permissions: Permissions | None,
     redactor: Pseudonyms | None,
     host: str = "127.0.0.1",
+    *,
+    taint_on: bool = True,
 ) -> Starlette:
     """The Gateway as an ASGI app, serving MCP over streamable HTTP at /mcp.
 
-    With `permissions` and `redactor` None, the defences are off.
+    With `permissions` and `redactor` None, the defences are off, Taint too. `taint_on` False
+    switches off Taint alone.
     """
     # In the order a Tool call meets them: Pseudonyms are restored before Cedar decides, and
-    # only a call Cedar allows can be held.
+    # only a call Cedar allows can be held, by its own risk first and then by Taint.
     layers = (
         []
         if permissions is None
@@ -368,6 +385,7 @@ def app(
             live.Layer(pseudonyms.LAYER, pseudonyms.LAYER_NAME),
             live.Layer(LAYER, LAYER_NAME),
             live.Layer(holds.LAYER, holds.LAYER_NAME),
+            *([live.Layer(taint.LAYER, taint.LAYER_NAME)] if taint_on else []),
         ]
     )
     feed = live.Feed(_explain)
@@ -382,7 +400,7 @@ def app(
                 feed.learn_servers(downstream.server_of)
                 if approvals is not None:
                     approvals.learn_servers(downstream.call_tool)
-                yield Gateway(downstream, permissions, redactor, feed)
+                yield Gateway(downstream, permissions, redactor, taint_on, feed)
         finally:
             # uvicorn ends the process with the signal that stopped it, so exit hooks never run.
             stop_tracing()
@@ -417,14 +435,17 @@ def app(
     )
 
 
-DEFENCES_SETTINGS = ("on", "off")
+SWITCH = ("on", "off")
 SHUTDOWN_SECONDS = 3
 
 
 def main() -> None:
     defences = os.environ.get("GATEWAY_DEFENCES", "on")
-    if defences not in DEFENCES_SETTINGS:
+    if defences not in SWITCH:
         sys.exit(f"GATEWAY_DEFENCES must be on or off, not {defences!r}")
+    taint_setting = os.environ.get("GATEWAY_TAINT", "on")
+    if taint_setting not in SWITCH:
+        sys.exit(f"GATEWAY_TAINT must be on or off, not {taint_setting!r}")
     host = os.environ.get("GATEWAY_HOST", "127.0.0.1")
     port = int(os.environ.get("GATEWAY_PORT", "8000"))
     try:
@@ -436,12 +457,14 @@ def main() -> None:
         audit.setup()
         pseudonyms.setup()
         holds.setup()
+        taint.setup()
     except psycopg.Error as e:
-        sys.exit(f"Couldn't set up the Audit log, Pseudonyms and Holds in DATABASE_URL: {e}")
+        sys.exit(f"Couldn't set up the Audit log, Pseudonyms, Holds and Taint in DATABASE_URL: {e}")
     # Loading the spaCy model takes a few seconds, so it happens once, before serving.
     redactor = Pseudonyms(PiiDetector()) if defences == "on" else None
     start_tracing("mcp-guard-gateway")
-    gateway = app(Tokens(key, f"http://{host}:{port}"), permissions, redactor, host)
+    tokens = Tokens(key, f"http://{host}:{port}")
+    gateway = app(tokens, permissions, redactor, host, taint_on=taint_setting == "on")
     # Open /events streams never end by themselves, so shutdown doesn't wait for them long.
     uvicorn.run(gateway, host=host, port=port, timeout_graceful_shutdown=SHUTDOWN_SECONDS)
 

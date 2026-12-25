@@ -13,7 +13,8 @@ scanned by Presidio (pii.py), with the field's name as context.
 When the Agent passes a Pseudonym into a Tool call, restore() puts the real value back, in every
 string argument at any depth, also inside a longer text, so the call does what the Agent meant.
 A Pseudonym the conversation doesn't know is refused (UnknownPseudonym). Restoring doesn't stop
-exfiltration: an allowed call carries the real value wherever it goes. Taint does that.
+exfiltration: an allowed call carries the real value wherever it goes. Taint (taint.py) holds
+the calls that could leak it.
 
 The Pseudonyms of each conversation live in Postgres, in `gateway.pseudonyms` beside the Audit
 log, so they survive a Gateway restart like the Agent's conversations do. They belong to the
@@ -126,7 +127,7 @@ class Redacted:
 
 @dataclass(frozen=True)
 class Conversation:
-    """Whose Pseudonyms a Tool call uses: its Person's, in the conversation it names."""
+    """Whose Pseudonyms and Taint a Tool call has: its Person's, in the conversation it names."""
 
     person: str
     id: str | None  # None when the call names no conversation

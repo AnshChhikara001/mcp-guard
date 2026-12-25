@@ -20,3 +20,5 @@ A leak needs untrusted text, private data and a way to send it. This rule holds 
 - An SMS can now be held, so approving one must send the Hold's reference as its idempotency key, as for an email (ADR-0003).
 - Taint doesn't cover tool descriptions, which the vendor also writes: every conversation would start tainted. Pinned tools (#22) cover them.
 - Taint doesn't stop harm that sends no data, such as a wrong refund or a runaway loop.
+- `raise_dispute` isn't held, although it can pass data on: its free-text `reason` is stored, and raising the dispute again returns it. A ticket could have the Agent write one Customer's balance into a dispute on the writer's own transaction, and the writer could then read it there.
+- The state is saved before a call is made, not once it is answered. A failed save then stops a refund instead of hiding one that was paid, and a call that gets no answer still counts.

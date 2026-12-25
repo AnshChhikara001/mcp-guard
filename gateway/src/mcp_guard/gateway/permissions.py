@@ -12,7 +12,7 @@ so is a tool the Gateway doesn't know how to look up. An ID the bank doesn't hav
 with the same reason as someone else's, so the Agent can't probe which IDs exist.
 
 An allow here isn't the last word: holds.py may still hold the call for a Supervisor, as it does
-every email Cedar allows to an address outside the bank.
+every email Cedar allows to an address outside the bank, and so may taint.py.
 
 Cedar also decides a Reveal (reveal_api.py): whether a Person in the chat UI may see the real
 value behind a Pseudonym. The Gateway looks up the Customers whose own detail the value is,
@@ -196,6 +196,15 @@ _RULES: Mapping[str, _Rule] = {
     "list_tickets": _Rule(_only("Inbox", "inbox"), NOT_PERMITTED),
     "convert": _Rule(_only("Vendor", "fx-rates"), NOT_PERMITTED),
 }
+
+
+async def customer_of(tool: str, arguments: Mapping[str, object] | None) -> str | None:
+    """The Customer whose data the call touches, or who gets its message; None if it is about no
+    one Customer (the inbox, the vendor, an address outside the bank)."""
+    rule = _RULES.get(tool)
+    resource = await rule.find(arguments or {}) if rule else None
+    customers = [e["uid"]["id"] for e in resource or [] if e["uid"]["type"] == "Customer"]
+    return customers[0] if customers else None
 
 
 async def _principal(person: Person) -> list[_Entity]:

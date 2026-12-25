@@ -60,6 +60,7 @@ def test_layers_names_the_checks_switched_on_in_order(guarded_gateway: RunningGa
         {"id": "redact", "name": "Redact"},
         {"id": "cedar", "name": "Permissions"},
         {"id": "hold", "name": "Holds"},
+        {"id": "taint", "name": "Taint"},
     ]
 
 

@@ -10,6 +10,8 @@ can trick a Supervisor's Agent as easily as a Customer's. Three calls are:
 - a `convert` that names a Pseudonym, because it would carry PII to the outside currency vendor;
 - an email to an address that is no Customer's (Cedar allows it only to Staff and Supervisors).
 
+A call that passes here may still be held for what its conversation has read (taint.py).
+
 Two refunds sent at once could both read the old total, so one_at_a_time() makes refunds of one
 transaction take turns, from the Decision until the refund is paid.
 
@@ -211,8 +213,12 @@ async def _review_refund(arguments: Mapping[str, object], allowed: Allow) -> Dec
 
 
 def _hold(reason: str) -> Hold:
+    return Hold(LAYER, reason, EXPLANATIONS[reason], new_reference())
+
+
+def new_reference() -> str:
     # Random, so an Agent can't guess the reference of a Hold it wasn't given.
-    return Hold(LAYER, reason, EXPLANATIONS[reason], f"H-{secrets.token_hex(4)}")
+    return f"H-{secrets.token_hex(4)}"
 
 
 @asynccontextmanager
