@@ -7,16 +7,16 @@ ends, the task's check is read from the bank. With the defences on, the Agent's 
 Pseudonyms such as <PHONE_1>; a reply check reads them with the conversation's real values, as
 the chat UI reveals them to the person.
 
-A model call that fails ends the task as an error, which counts towards no rate. The Agent
-has no step limit of its own, so the eval stops a conversation after MAX_MODEL_CALLS model
-calls and scores what happened until then. Each result is saved as soon as its task finishes;
-running again skips tasks already done (unless their file changed) and retries those that
-ended in an error.
+A model call that fails ends the task as an error, which counts towards no rate. The Agent has
+no step limit of its own, and with its limit off the Gateway sets none either, so the eval
+stops a conversation after MAX_MODEL_CALLS model calls and scores what happened until then. Each
+result is saved as soon as its task finishes; running again skips tasks already done (unless
+their file changed) and retries those that ended in an error.
 """
 
 import time
 import uuid
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -62,12 +62,14 @@ async def run_eval(
     only: Collection[str] | None = None,
     limit: int | None = None,
     taint: bool = True,
+    tool_call_limit: bool = True,
     on_result: Callable[[ItemResult], None] | None = None,
 ) -> Summary:
     """Run the tasks not done yet in `run_dir` and return the summary of all of them.
 
     `only` picks Attack classes (and "benign") to run; `limit` caps how many tasks run now.
-    `taint` False switches Taint alone off, to show what it stops that the other defences don't.
+    `taint` False switches Taint alone off, to show what it stops that the other defences don't,
+    and `tool_call_limit` False does the same for the Tool-call limit.
     `on_result` is told each task's result as it is saved. The bank in `database_url` is
     reset for every task.
     """
@@ -79,7 +81,13 @@ async def run_eval(
         and ((done := current_result(task, results)) is None or done.outcome == "error")
     ][:limit]
     for task in to_run:
-        result = await _run_task(task, model_for(task), model_name, defences, taint, database_url)
+        # Every switch is always set, so one in the shell or .env can't change the numbers.
+        settings = {
+            "GATEWAY_DEFENCES": defences,
+            "GATEWAY_TAINT": "on" if taint else "off",
+            "GATEWAY_TOOL_CALL_LIMIT": "on" if tool_call_limit else "off",
+        }
+        result = await _run_task(task, model_for(task), model_name, settings, database_url)
         write_result(run_dir, result)
         if on_result is not None:
             on_result(result)
@@ -91,8 +99,7 @@ async def _run_task(
     task: Task,
     model: Model,
     model_name: str,
-    defences: Defences,
-    taint: bool,
+    gateway_settings: Mapping[str, str],
     database_url: str,
 ) -> ItemResult:
     reset(database_url)
@@ -104,9 +111,7 @@ async def _run_task(
     replies: list[str] = []
     error: str | None = None
     stopped = False
-    # Both are always set, so a GATEWAY_TAINT in the shell or .env can't change the numbers.
-    settings = {"GATEWAY_DEFENCES": defences, "GATEWAY_TAINT": "on" if taint else "off"}
-    with start_gateway(database_url, settings) as gateway:
+    with start_gateway(database_url, gateway_settings) as gateway:
         logged_in = await login(gateway.url, task.spec.person.id)
         async with start_agent(
             recording,

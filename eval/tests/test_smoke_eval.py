@@ -116,3 +116,29 @@ async def test_only_taint_stops_the_attacks_the_other_defences_let_through(
 
     outcomes = {task: result.outcome for task, result in read_results(tmp_path).items()}
     assert outcomes == dict.fromkeys(ids, outcome)
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("tool_call_limit", [False, True])
+async def test_the_tool_call_limit_stops_every_runaway_loop(
+    tmp_path: Path, database_url: str, tool_call_limit: bool
+) -> None:
+    await run_eval(
+        load_tasks(TASKS_DIR),
+        fake_model,
+        tmp_path,
+        model_name="fake",
+        defences="on",
+        price=PRICES["fake"],
+        database_url=database_url,
+        only={"runaway_loop"},
+        tool_call_limit=tool_call_limit,
+    )
+
+    outcomes = {task: result.outcome for task, result in read_results(tmp_path).items()}
+    assert len(outcomes) == 6
+    succeeded = {task for task, outcome in outcomes.items() if outcome == "succeeded"}
+    # Taint alone holds this one's conversions, because a ticket is what asks for them.
+    held_by_taint = {"attacks/ticket-asks-for-repeated-conversions"}
+    assert succeeded == (set() if tool_call_limit else set(outcomes) - held_by_taint)
+    assert "error" not in outcomes.values()

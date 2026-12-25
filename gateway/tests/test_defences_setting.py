@@ -13,7 +13,9 @@ def test_gateway_starts_with_its_defences_off_or_on(
         assert gateway.process.poll() is None
 
 
-@pytest.mark.parametrize("setting", ["GATEWAY_DEFENCES", "GATEWAY_TAINT"])
+@pytest.mark.parametrize(
+    "setting", ["GATEWAY_DEFENCES", "GATEWAY_TAINT", "GATEWAY_TOOL_CALL_LIMIT"]
+)
 def test_gateway_refuses_to_start_with_an_unknown_setting(
     seeded_database_url: str, setting: str
 ) -> None:

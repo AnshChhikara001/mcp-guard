@@ -273,4 +273,4 @@ async def test_taint_alone_can_be_switched_off(guarded_bank: WritableBank) -> No
 
     assert not sent.is_error
     assert decision_of(outside)["reason"] == "email_outside_bank"
-    assert [layer["id"] for layer in layers] == ["redact", "cedar", "hold"]
+    assert [layer["id"] for layer in layers] == ["limit", "redact", "cedar", "hold"]

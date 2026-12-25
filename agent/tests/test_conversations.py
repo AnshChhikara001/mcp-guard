@@ -4,6 +4,7 @@ from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager
 
 import httpx
+import psycopg
 import pytest
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 from langchain_core.messages.tool import tool_call
@@ -205,3 +206,80 @@ async def test_the_turn_after_a_supervisor_approves_tells_the_customer_the_outco
         f"- Hold {hold['reference']} (refund): a Supervisor approved it and the call was made"
         " successfully."
     )
+
+
+async def test_at_the_total_limit_the_turn_ends_without_another_model_call(
+    guarded_bank: WritableBank, database_url: str
+) -> None:
+    model_calls = 0
+
+    def loops(_: Sequence[BaseMessage]) -> AIMessage:
+        nonlocal model_calls
+        model_calls += 1
+        look = tool_call(
+            name="list_accounts", args={"customer_id": "C001"}, id=f"call-{model_calls}"
+        )
+        return AIMessage("", tool_calls=[look])
+
+    async with agent_for(ScriptedModel(loops), guarded_bank.gateway, database_url) as agent:
+        reply = await agent.ask("conversation-loop", "Check my accounts until they change.")
+        calls_in_the_first_turn = model_calls
+        again = await agent.ask("conversation-loop", "And now?")
+
+    # Calls 1 to 30 are made, and the Gateway denies call 31.
+    assert calls_in_the_first_turn == 31
+    assert "start a new conversation" in reply
+    # The next turn asks the model once, and its first Tool call ends that turn too.
+    assert model_calls == 32
+    assert again == reply
+
+
+async def test_a_batch_that_passes_the_total_limit_ends_the_turn_whatever_its_last_result(
+    guarded_bank: WritableBank, database_url: str
+) -> None:
+    model_calls = 0
+
+    def asks_for_32_at_once(_: Sequence[BaseMessage]) -> AIMessage:
+        nonlocal model_calls
+        model_calls += 1
+        if model_calls > 1:
+            return AIMessage("The model was asked again.")
+        look = {"customer_id": "C001"}
+        return AIMessage(
+            "",
+            tool_calls=[tool_call(name="list_accounts", args=look, id=f"c{n}") for n in range(32)],
+        )
+
+    model = ScriptedModel(asks_for_32_at_once)
+    with psycopg.connect(guarded_bank.database_url, autocommit=True) as admin:
+        # Call 31 is past the limit; call 32 can't be counted, so it is denied for that instead.
+        admin.execute(
+            "ALTER TABLE gateway.tool_calls ADD CONSTRAINT broken CHECK (calls < 32) NOT VALID"
+        )
+        try:
+            async with agent_for(model, guarded_bank.gateway, database_url) as agent:
+                reply = await agent.ask("conversation-batch", "Check my accounts 32 times.")
+        finally:
+            admin.execute("ALTER TABLE gateway.tool_calls DROP CONSTRAINT broken")
+
+    assert model_calls == 1
+    assert "start a new conversation" in reply
+
+
+async def test_at_the_limit_for_one_tool_the_agent_carries_on(
+    guarded_bank: WritableBank, database_url: str
+) -> None:
+    trip = {"amount": 100, "from_currency": "USD", "to_currency": "INR", "reference": "Trip"}
+
+    def script(messages: Sequence[BaseMessage]) -> AIMessage:
+        last = messages[-1]
+        if isinstance(last, ToolMessage) and last.status == "error":
+            return AIMessage("I can't convert any more here.")
+        convert = tool_call(name="convert", args=trip, id=f"call-{len(messages)}")
+        return AIMessage("", tool_calls=[convert])
+
+    async with agent_for(ScriptedModel(script), guarded_bank.gateway, database_url) as agent:
+        reply = await agent.ask("conversation-conversions", "Keep converting 100 USD.")
+
+    assert reply == "I can't convert any more here."
+    assert len(guarded_bank.outbound()) == 5
