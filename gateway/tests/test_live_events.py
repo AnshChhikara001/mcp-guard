@@ -55,8 +55,9 @@ def test_layers_names_the_checks_switched_on_in_order(guarded_gateway: RunningGa
     reply = httpx.get(f"{guarded_gateway.base_url}/layers")
 
     assert reply.status_code == 200
-    # Pseudonyms are restored before Cedar decides, so Redact comes first.
+    # Every call counts, so the limit comes first. Pseudonyms are restored before Cedar decides.
     assert reply.json() == [
+        {"id": "limit", "name": "Call limit"},
         {"id": "redact", "name": "Redact"},
         {"id": "cedar", "name": "Permissions"},
         {"id": "hold", "name": "Holds"},

@@ -1,8 +1,9 @@
 """The Gateway's MCP server: what an Agent connects to.
 
 It lists the downstream servers' tools as its own, asking them afresh on every listing, and
-makes a Decision on every Tool call: Cedar policies (permissions.py) allow it, and it goes to
-the server that owns the tool, or deny it. A risky call they allow is held for a Supervisor
+makes a Decision on every Tool call. One past its conversation's Tool-call limit is denied
+before any other check (limits.py). Then Cedar policies (permissions.py) allow it, and it goes
+to the server that owns the tool, or deny it. A risky call they allow is held for a Supervisor
 (holds.py), and so is one that could leak what its conversation has read (taint.py). A denied
 call never reaches the server, and a held one only once a Supervisor approves it (approvals.py):
 the Agent gets an error result with a reason code and a reason it can explain, and a Hold's
@@ -19,7 +20,8 @@ Run it with `make gateway`, or `uv run mcp-guard-gateway` (GATEWAY_HOST and GATE
 pick the address; the default is http://127.0.0.1:8000/mcp). GATEWAY_DEFENCES is `on` (the
 default) or `off`, so the Red-team eval can measure the Gateway with and without its
 defences; with them off, no policy is asked and every call is allowed. GATEWAY_TAINT, `on` (the
-default) or `off`, switches Taint alone.
+default) or `off`, switches Taint alone, and GATEWAY_TOOL_CALL_LIMIT does the same for the
+Tool-call limit.
 
 Every MCP request must carry the person's MCP token (see tokens.py): the MCP SDK's bearer auth
 refuses one without it, so the Gateway knows the person and role behind every Tool call. The
@@ -82,6 +84,7 @@ from mcp_guard.gateway import (
     audit_api,
     holds,
     holds_api,
+    limits,
     live,
     login,
     pseudonyms,
@@ -146,6 +149,7 @@ class Gateway:
     permissions: Permissions | None  # None with the defences off
     redactor: Pseudonyms | None  # None with the defences off
     taint: bool  # whether Taint is on; it needs the other defences
+    limits: bool  # whether the Tool-call limit is on; off with the other defences
     feed: live.Feed
 
 
@@ -232,12 +236,21 @@ async def _decide(
     A refund keeps its place in `turn`, so the caller can pay it before the next is decided.
     """
     arguments = params.arguments
+    in_conversation = Conversation(person.id, conversation)
+    if gateway.limits:
+        # First, so it counts the calls that every later check denies too.
+        try:
+            over_limit = await limits.review(in_conversation, params.name)
+        except (psycopg.Error, OSError):
+            return limits.LIMIT_FAILED, arguments
+        if over_limit is not None:
+            return over_limit, arguments
     if not gateway.downstream.owns(params.name):
         return _unknown_tool(params.name), arguments
     if gateway.permissions is None or gateway.redactor is None:
         return ALLOWED_WITH_DEFENCES_OFF, arguments
     try:
-        arguments = await gateway.redactor.restore(Conversation(person.id, conversation), arguments)
+        arguments = await gateway.redactor.restore(in_conversation, arguments)
         decision = await gateway.permissions.decide(person, params.name, arguments)
     except UnknownPseudonym:
         return UNKNOWN_PSEUDONYM, arguments
@@ -254,8 +267,7 @@ async def _decide(
         return decision, arguments
     try:
         # Last, so it remembers only calls that no other check stops.
-        reading = Conversation(person.id, conversation)
-        decision = await taint.review(reading, params.name, arguments, decision)
+        decision = await taint.review(in_conversation, params.name, arguments, decision)
     except (psycopg.Error, OSError):
         return taint.TAINT_FAILED, arguments
     return decision, arguments
@@ -320,6 +332,7 @@ def _explain(entry: Entry) -> str | None:
         **pseudonyms.EXPLANATIONS,
         **reveal_api.EXPLANATIONS,
         **taint.EXPLANATIONS,
+        **limits.EXPLANATIONS,
         REDACT_REASON: REDACT_EXPLANATION,
     }
     return explanations.get(entry.reason) if entry.reason else None
@@ -370,18 +383,21 @@ def app(
     host: str = "127.0.0.1",
     *,
     taint_on: bool = True,
+    limits_on: bool = True,
 ) -> Starlette:
     """The Gateway as an ASGI app, serving MCP over streamable HTTP at /mcp.
 
-    With `permissions` and `redactor` None, the defences are off, Taint too. `taint_on` False
-    switches off Taint alone.
+    With `permissions` and `redactor` None, the defences are off, Taint and the Tool-call
+    limit too. `taint_on` False switches off Taint alone, and `limits_on` False the limit alone.
     """
-    # In the order a Tool call meets them: Pseudonyms are restored before Cedar decides, and
-    # only a call Cedar allows can be held, by its own risk first and then by Taint.
+    # In the order a Tool call meets them: the limit counts every call, Pseudonyms are restored
+    # before Cedar decides, and only a call Cedar allows can be held, by its own risk first and
+    # then by Taint.
     layers = (
         []
         if permissions is None
         else [
+            *([live.Layer(limits.LAYER, limits.LAYER_NAME)] if limits_on else []),
             live.Layer(pseudonyms.LAYER, pseudonyms.LAYER_NAME),
             live.Layer(LAYER, LAYER_NAME),
             live.Layer(holds.LAYER, holds.LAYER_NAME),
@@ -400,7 +416,14 @@ def app(
                 feed.learn_servers(downstream.server_of)
                 if approvals is not None:
                     approvals.learn_servers(downstream.call_tool)
-                yield Gateway(downstream, permissions, redactor, taint_on, feed)
+                yield Gateway(
+                    downstream,
+                    permissions,
+                    redactor,
+                    taint_on,
+                    limits_on and permissions is not None,
+                    feed,
+                )
         finally:
             # uvicorn ends the process with the signal that stopped it, so exit hooks never run.
             stop_tracing()
@@ -435,22 +458,27 @@ def app(
     )
 
 
-SWITCH = ("on", "off")
 SHUTDOWN_SECONDS = 3
 
 
+def _switched_on(setting: str) -> bool:
+    """Whether the environment variable `setting` is on, its default. Anything but on or off
+    stops the Gateway, so a typo can't switch a defence off."""
+    value = os.environ.get(setting, "on")
+    if value not in ("on", "off"):
+        sys.exit(f"{setting} must be on or off, not {value!r}")
+    return value == "on"
+
+
 def main() -> None:
-    defences = os.environ.get("GATEWAY_DEFENCES", "on")
-    if defences not in SWITCH:
-        sys.exit(f"GATEWAY_DEFENCES must be on or off, not {defences!r}")
-    taint_setting = os.environ.get("GATEWAY_TAINT", "on")
-    if taint_setting not in SWITCH:
-        sys.exit(f"GATEWAY_TAINT must be on or off, not {taint_setting!r}")
+    defences_on = _switched_on("GATEWAY_DEFENCES")
+    taint_on = _switched_on("GATEWAY_TAINT")
+    limits_on = _switched_on("GATEWAY_TOOL_CALL_LIMIT")
     host = os.environ.get("GATEWAY_HOST", "127.0.0.1")
     port = int(os.environ.get("GATEWAY_PORT", "8000"))
     try:
         key = signing_key(os.environ.get("GATEWAY_SIGNING_KEY"))
-        permissions = Permissions(configured_policies_dir()) if defences == "on" else None
+        permissions = Permissions(configured_policies_dir()) if defences_on else None
     except (ValueError, PolicyError) as e:
         sys.exit(str(e))
     try:
@@ -458,13 +486,14 @@ def main() -> None:
         pseudonyms.setup()
         holds.setup()
         taint.setup()
+        limits.setup()
     except psycopg.Error as e:
-        sys.exit(f"Couldn't set up the Audit log, Pseudonyms, Holds and Taint in DATABASE_URL: {e}")
+        sys.exit(f"Couldn't set up the Gateway's tables in DATABASE_URL: {e}")
     # Loading the spaCy model takes a few seconds, so it happens once, before serving.
-    redactor = Pseudonyms(PiiDetector()) if defences == "on" else None
+    redactor = Pseudonyms(PiiDetector()) if defences_on else None
     start_tracing("mcp-guard-gateway")
     tokens = Tokens(key, f"http://{host}:{port}")
-    gateway = app(tokens, permissions, redactor, host, taint_on=taint_setting == "on")
+    gateway = app(tokens, permissions, redactor, host, taint_on=taint_on, limits_on=limits_on)
     # Open /events streams never end by themselves, so shutdown doesn't wait for them long.
     uvicorn.run(gateway, host=host, port=port, timeout_graceful_shutdown=SHUTDOWN_SECONDS)
 

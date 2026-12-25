@@ -2,7 +2,9 @@
 
 Each turn, the model sees the conversation so far and the Gateway's tools. If it asks for
 Tool calls, the Agent makes them through the Gateway (its only way to reach any tool),
-adds the results to the conversation and asks the model again, until the model replies.
+adds the results to the conversation and asks the model again, until the model replies. When the
+Gateway denies a call because the conversation reached its total Tool-call limit, the turn ends
+with a fixed reply instead, without asking the model again.
 
 Conversations are stored by the LangGraph Postgres checkpointer, keyed by conversation ID,
 so a conversation carries on after the Agent restarts.
@@ -62,6 +64,15 @@ CONVERSATION_META_KEY = "mcp-guard/conversation"
 DECISION_META_KEY = "mcp-guard/decision"
 # The Gateway's resource that says what became of a conversation's Holds.
 HOLDS_URI = "mcp-guard://holds"
+# The Gateway's reason for denying a call past its conversation's limit for all tools together.
+TOTAL_LIMIT_REASON = "runaway_loop_total"
+# Fixed text, because asking the model for it could carry the loop on. It doesn't say that nothing
+# was done: calls before the limit were made.
+TOTAL_LIMIT_REPLY = (
+    "I had to stop: this conversation has reached its limit of Tool calls, so I can't look"
+    " anything up or do anything more in it. Some of what you asked for may already be done."
+    " To carry on, please start a new conversation."
+)
 
 _log = logging.getLogger(__name__)
 
@@ -135,7 +146,7 @@ class Agent:
                 stream_mode="updates",
             )
             async for message in _new_messages(updates):
-                if isinstance(message, AIMessage):  # the model's: a reply, or Tool calls
+                if isinstance(message, AIMessage):  # a reply, or the model's Tool calls
                     if usage := message.usage_metadata:
                         input_tokens += usage["input_tokens"]
                         output_tokens += usage["output_tokens"]
@@ -203,13 +214,18 @@ async def start_agent(
             ]
             return Conversation(messages=results)
 
+        async def stop_at_limit(state: Conversation) -> Conversation:
+            return Conversation(messages=[AIMessage(TOTAL_LIMIT_REPLY)])
+
         graph = (
             StateGraph(Conversation)
             .add_node("model", call_model)
             .add_node("tools", call_tools)
+            .add_node("stop_at_limit", stop_at_limit)
             .add_edge(START, "model")
             .add_conditional_edges("model", _after_model)
-            .add_edge("tools", "model")
+            .add_conditional_edges("tools", _after_tools)
+            .add_edge("stop_at_limit", END)
             .compile(checkpointer=checkpointer)
         )
         yield Agent(graph)
@@ -253,6 +269,21 @@ def _record_model_call(span: Span, reply: AIMessage) -> None:
 def _after_model(state: Conversation) -> str:
     last = state["messages"][-1]
     return "tools" if isinstance(last, AIMessage) and last.tool_calls else END
+
+
+def _after_tools(state: Conversation) -> str:
+    """Back to the model, unless the Gateway says the conversation can make no more Tool calls.
+
+    Every result since the model's last message counts, not only the last one: a call past the
+    limit can also be denied for another reason, such as a database error.
+    """
+    for message in reversed(state["messages"]):
+        if not isinstance(message, ToolMessage):
+            break
+        decided = _decided(message)
+        if decided is not None and decided.reason == TOTAL_LIMIT_REASON:
+            return "stop_at_limit"
+    return "model"
 
 
 def _conversation_id(config: RunnableConfig) -> str:

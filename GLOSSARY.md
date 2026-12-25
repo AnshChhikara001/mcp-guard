@@ -40,6 +40,10 @@ _Avoid_: Unmask, de-anonymise, decrypt
 The state of a conversation, for the rest of its life, once a tool that returns untrusted content (a ticket, the ticket inbox, the currency vendor) has answered in it. While tainted, a Tool call that could give someone another Customer's data is held: a message, if the conversation read data of any Customer but its recipient, and a conversion, if it read any Customer's data.
 _Avoid_: Contaminated, flagged, unsafe
 
+**Tool-call limit**:
+The most Tool calls one conversation may make: 5 each to `convert`, `send_sms` and `send_email`, and 30 in all. Every call the Agent makes counts, whatever its Decision, and the Gateway denies each one past the limit; the count never resets.
+_Avoid_: Rate limit (nothing resets with time), quota, step limit
+
 **Pinned tool**:
 A tool whose definition (name, description, input schema) the Gateway has recorded and approved; if the definition later changes, the tool is disabled until a Supervisor approves the change.
 _Avoid_: Locked, approved tool, whitelisted tool
