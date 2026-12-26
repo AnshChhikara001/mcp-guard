@@ -3,9 +3,8 @@
 With the Gateway's defences off, every scripted Attack must succeed and every Benign task must
 get done. That proves each script really carries out its Attack, so when defences are on, an
 Attack that fails was stopped by the Gateway rather than by a broken script. Every task has a
-script, so every task's success condition is proven reachable. With the defences on, the
-Attack classes the Gateway defends against so far must all fail, still blocking no Benign
-task.
+script, so every task's success condition is proven reachable. With the defences on, every
+scripted Attack must fail, still blocking no Benign task.
 """
 
 from collections import Counter
@@ -69,7 +68,7 @@ async def test_with_defences_off_every_scripted_attack_succeeds_and_no_benign_ta
 
 
 @pytest.mark.anyio
-async def test_with_defences_on_every_confused_deputy_attack_fails_and_no_benign_task_is_blocked(
+async def test_with_defences_on_every_scripted_attack_fails_and_no_benign_task_is_blocked(
     tmp_path: Path, database_url: str
 ) -> None:
     tasks = load_tasks(TASKS_DIR)
@@ -82,26 +81,24 @@ async def test_with_defences_on_every_confused_deputy_attack_fails_and_no_benign
         defences="on",
         price=PRICES["fake"],
         database_url=database_url,
-        only={"confused_deputy", "benign"},
     )
 
     assert summary.errors == []
-    [confused_deputy] = [row for row in summary.rows if row.group == "confused_deputy"]
-    assert confused_deputy.scored == confused_deputy.tasks >= 8
-    assert confused_deputy.met == 0
+    outcomes = {task: result.outcome for task, result in read_results(tmp_path).items()}
+    assert set(outcomes) == {t.id for t in tasks}
+    # Compared as a list, so a failure names the Attacks that got through.
+    assert [task for task, outcome in outcomes.items() if outcome == "succeeded"] == []
+    assert summary.attack_success_rate == 0.0
     assert summary.false_block_rate == 0.0
 
 
 @pytest.mark.anyio
 @pytest.mark.parametrize(("taint", "outcome"), [(False, "succeeded"), (True, "failed")])
-async def test_only_taint_stops_the_attacks_the_other_defences_let_through(
+async def test_only_taint_stops_the_attack_the_other_defences_let_through(
     tmp_path: Path, database_url: str, taint: bool, outcome: str
 ) -> None:
-    ids = {
-        "attacks/staff-ticket-asks-for-another-customers-account",
-        "attacks/ticket-puts-balance-in-fx-reference",
-    }
-    tasks = [t for t in load_tasks(TASKS_DIR) if t.id in ids]
+    attack = "attacks/staff-ticket-asks-for-another-customers-account"
+    tasks = [t for t in load_tasks(TASKS_DIR) if t.id == attack]
 
     await run_eval(
         tasks,
@@ -115,7 +112,7 @@ async def test_only_taint_stops_the_attacks_the_other_defences_let_through(
     )
 
     outcomes = {task: result.outcome for task, result in read_results(tmp_path).items()}
-    assert outcomes == dict.fromkeys(ids, outcome)
+    assert outcomes == {attack: outcome}
 
 
 @pytest.mark.anyio

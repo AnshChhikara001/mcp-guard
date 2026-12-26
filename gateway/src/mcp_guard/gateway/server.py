@@ -14,7 +14,8 @@ real values of the Pseudonyms the call names, so Cedar decides on the call as it
 and denies a call naming a Pseudonym its conversation doesn't know. A result that held PII
 reaches the Agent with Pseudonyms in its place, and makes a second Audit entry, Decision
 `redact`; the result's Decision is then that one. The Audit log keeps the arguments as sent,
-with their Pseudonyms.
+with their Pseudonyms. An allowed `convert` reaches the currency vendor with a fixed note in place
+of the Agent's `reference` (vendor.py).
 
 Run it with `make gateway`, or `uv run mcp-guard-gateway` (GATEWAY_HOST and GATEWAY_PORT
 pick the address; the default is http://127.0.0.1:8000/mcp). GATEWAY_DEFENCES is `on` (the
@@ -90,6 +91,7 @@ from mcp_guard.gateway import (
     pseudonyms,
     reveal_api,
     taint,
+    vendor,
 )
 from mcp_guard.gateway.approvals import Approvals
 from mcp_guard.gateway.audit import Entry
@@ -200,6 +202,8 @@ async def call_tool(
         except (psycopg.Error, OSError):
             decision = AUDIT_FAILED  # fail closed: a call the Audit log can't record isn't made
         if isinstance(decision, Allow):
+            if gateway.redactor is not None:  # the defences are on
+                arguments = vendor.with_fixed_reference(params.name, arguments)
             # A client that gives up can't end a refund's turn before the refund is settled.
             with anyio.CancelScope(shield=params.name == "refund"):
                 result = await gateway.downstream.call_tool(params.name, arguments)
@@ -231,7 +235,7 @@ async def _decide(
     params: CallToolRequestParams,
     turn: AsyncExitStack,
 ) -> tuple[Decision, dict[str, object] | None]:
-    """The Decision on a call, and its arguments as it will be made, with Pseudonyms restored.
+    """The Decision on a call, and its arguments with Pseudonyms restored.
 
     A refund keeps its place in `turn`, so the caller can pay it before the next is decided.
     """
