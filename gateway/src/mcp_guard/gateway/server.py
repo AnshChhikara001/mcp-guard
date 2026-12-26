@@ -1,13 +1,13 @@
 """The Gateway's MCP server: what an Agent connects to.
 
 It lists the downstream servers' tools as its own, asking them afresh on every listing, and
-makes a Decision on every Tool call. One past its conversation's Tool-call limit is denied
-before any other check (limits.py). Then Cedar policies (permissions.py) allow it, and it goes
-to the server that owns the tool, or deny it. A risky call they allow is held for a Supervisor
-(holds.py), and so is one that could leak what its conversation has read (taint.py). A denied
-call never reaches the server, and a held one only once a Supervisor approves it (approvals.py):
-the Agent gets an error result with a reason code and a reason it can explain, and a Hold's
-reference.
+makes a Decision on every Tool call. One past its conversation's Tool-call limit is denied before
+any other check (limits.py). Next, with the defences on, a `convert` with an unknown currency or an
+undefined argument is denied (vendor.py). Then Cedar policies (permissions.py) allow it, and it
+goes to the server that owns the tool, or deny it. A risky call they allow is held for a Supervisor
+(holds.py), and so is one that could leak what its conversation has read (taint.py). A denied call
+never reaches the server, and a held one only once a Supervisor approves it (approvals.py): the
+Agent gets an error result with a reason code and a reason it can explain, and a Hold's reference.
 
 With the defences on, the Agent never sees PII (pseudonyms.py). The Gateway first restores the
 real values of the Pseudonyms the call names, so Cedar decides on the call as it will be made,
@@ -253,6 +253,10 @@ async def _decide(
         return _unknown_tool(params.name), arguments
     if gateway.permissions is None or gateway.redactor is None:
         return ALLOWED_WITH_DEFENCES_OFF, arguments
+    # Before the Holds, so nobody can approve a conversion with text the vendor shouldn't get.
+    invalid = vendor.review(params.name, arguments)
+    if invalid is not None:
+        return invalid, arguments
     try:
         arguments = await gateway.redactor.restore(in_conversation, arguments)
         decision = await gateway.permissions.decide(person, params.name, arguments)
@@ -337,6 +341,7 @@ def _explain(entry: Entry) -> str | None:
         **reveal_api.EXPLANATIONS,
         **taint.EXPLANATIONS,
         **limits.EXPLANATIONS,
+        **vendor.EXPLANATIONS,
         REDACT_REASON: REDACT_EXPLANATION,
     }
     return explanations.get(entry.reason) if entry.reason else None

@@ -124,11 +124,13 @@ async def test_the_inbox_taints_but_counts_as_reading_no_ones_data(
 
 async def test_an_error_from_the_vendor_taints_too(guarded_bank: WritableBank) -> None:
     async with gateway_client(guarded_bank.gateway, "C001") as client:
-        refused = await call(client, "t6", "convert", {**CONVERSION, "to_currency": "XXX"})
+        refused = await call(client, "t6", "convert", {**CONVERSION, "amount": "lots"})
         await call(client, "t6", "get_balance", {"account_id": "A001"})
         held = await call(client, "t6", "convert", CONVERSION)
 
-    assert "Unknown currency" in error_message(refused)
+    # The vendor's own error: the Gateway let the call through.
+    assert decision_of(refused)["decision"] == "allow"
+    assert "amount" in error_message(refused)
     assert decision_of(held)["reason"] == "tainted_conversion"
 
 
