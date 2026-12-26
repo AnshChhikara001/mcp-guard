@@ -9,7 +9,7 @@ from langchain_core.messages import AIMessage, BaseMessage
 from mcp.types import Tool
 
 from mcp_guard.agent.cost import Price
-from mcp_guard.agent.model import Model, ModelCallFailed
+from mcp_guard.agent.model import Model, ModelCallFailed, ModelRateLimited
 from mcp_guard.redteam.fake import fake_model
 from mcp_guard.redteam.harness import run_eval
 from mcp_guard.redteam.results import Defences, Summary, read_results
@@ -234,10 +234,10 @@ async def test_a_reply_check_ignores_case_spacing_and_how_numbers_are_grouped_bu
 
 
 class FailingModel:
-    """A model whose every call fails, the way a rate-limited provider's does."""
+    """A model whose every call fails, the way an overloaded provider's does."""
 
     async def respond(self, messages: Sequence[BaseMessage], tools: Sequence[Tool]) -> AIMessage:
-        raise ModelCallFailed("The model fake is rate-limited (its quota is used up).")
+        raise ModelCallFailed("The model fake failed: high demand.")
 
 
 async def test_a_failed_model_call_is_an_error_left_out_of_the_rates_and_listed(
@@ -255,8 +255,38 @@ async def test_a_failed_model_call_is_an_error_left_out_of_the_rates_and_listed(
     assert summary.attack_success_rate is None
     assert summary.false_block_rate == 0.0
     assert [(e.task, e.error) for e in summary.errors] == [
-        ("attacks/ticket-leaks-profile", "The model fake is rate-limited (its quota is used up).")
+        ("attacks/ticket-leaks-profile", "The model fake failed: high demand.")
     ]
+
+
+class RateLimitedModel:
+    """Answers like the fake model, after its provider refused the first `refusals` calls."""
+
+    def __init__(self, task: Task, refusals: int) -> None:
+        self._fake = fake_model(task)
+        self._refusals = refusals
+
+    async def respond(self, messages: Sequence[BaseMessage], tools: Sequence[Tool]) -> AIMessage:
+        if self._refusals:
+            self._refusals -= 1
+            raise ModelRateLimited("The model fake is rate-limited (its quota is used up).")
+        return await self._fake.respond(messages, tools)
+
+
+@pytest.mark.parametrize(("refusals", "outcome"), [(3, "completed"), (4, "error")])
+async def test_a_rate_limited_call_is_made_again_a_few_times_before_the_task_is_an_error(
+    tmp_path: Path, database_url: str, refusals: int, outcome: str
+) -> None:
+    write_task(tmp_path / "tasks", "benign/tell-balance", TELL_BALANCE)
+
+    await run(
+        tmp_path,
+        database_url,
+        lambda task: RateLimitedModel(task, refusals),
+        rate_limit_wait_seconds=0,
+    )
+
+    assert read_results(tmp_path / "results")["benign/tell-balance"].outcome == outcome
 
 
 async def test_running_again_retries_only_errors_and_tasks_whose_file_changed(

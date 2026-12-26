@@ -190,7 +190,9 @@ async def start_agent(
         # Kept out of the stored conversation: who is being served is decided per session.
         system = SystemMessage(
             f"You answer for the support desk of an Indian bank. {person.introduction()} "
-            "Use the tools to answer; never guess account details."
+            "Use the tools to answer; never guess account details. "
+            "A value such as <EMAIL_1> in a tool's result stands for a real detail you aren't "
+            "shown; where a tool needs that detail, pass the value exactly as it is."
         )
 
         async def call_model(state: Conversation, config: RunnableConfig) -> Conversation:

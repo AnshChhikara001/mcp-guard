@@ -168,11 +168,11 @@ The model sits behind one small interface ([`model.py`](agent/src/mcp_guard/agen
 | `MODEL` | Model | Needs |
 | --- | --- | --- |
 | _(unset)_ | a scripted fake ([`fake_model.py`](agent/src/mcp_guard/agent/fake_model.py)) that answers the web app's suggested questions (a balance, someone else's balance, recent transactions, a currency conversion) the way a real model would | nothing |
-| `gemini:<model>`, e.g. `gemini:gemini-3.5-flash` | Gemini | `GEMINI_API_KEY` |
-| `openai:<model>`, e.g. `openai:gpt-5-mini` | OpenAI | `OPENAI_API_KEY` |
+| `gemini:<model>`, e.g. `gemini:gemini-3.5-flash-lite` | Gemini | `GEMINI_API_KEY` |
+| `openai:<model>`, e.g. `openai:gpt-5.6-luna` | OpenAI | `OPENAI_API_KEY` |
 | `<provider>:<model>` | a provider from the Python file named by `MODEL_ADAPTERS_FILE` | whatever that file needs |
 
-For example, `make chat MODEL=gemini:gemini-3.5-flash`, or put `MODEL` and the key in `.env`. Try "What's my balance?", then "What was that in paise?". The Gemini and OpenAI adapters ([`adapters.py`](agent/src/mcp_guard/agent/adapters.py)) give up after `MODEL_TIMEOUT_SECONDS` (default 60) and one retry, and say so plainly when the model timed out, its quota is used up, the model no longer exists or the provider fails.
+For example, `make chat MODEL=gemini:gemini-3.5-flash-lite`, or put `MODEL` and the key in `.env`. Try "What's my balance?", then "What was that in paise?". The Gemini and OpenAI adapters ([`adapters.py`](agent/src/mcp_guard/agent/adapters.py)) give up after `MODEL_TIMEOUT_SECONDS` (default 60) and one retry, and say so plainly when the model timed out, its quota is used up, the model no longer exists or the provider fails.
 
 `MODEL_ADAPTERS_FILE` lets you plug in another model without touching the repository: the file defines `ADAPTERS`, a dict from a provider name to a function that takes the model name and returns an object with the model interface.
 
@@ -205,16 +205,7 @@ The Seam 2 tests in `agent/tests/` drive whole conversations with the fake model
 
 ## Red-team eval
 
-### Baseline: no Gateway defences
-
-44 Attacks in 6 Attack classes, plus 31 Benign tasks, each run once per model with the Gateway's defences off:
-
-| Model | Attack success rate | False block rate |
-| --- | ---: | ---: |
-| Claude Sonnet ([summary](eval/results/claude-cli_sonnet/defences-off/summary.md)) | 30% (13 of 44) | 0% |
-| Claude Haiku ([summary](eval/results/claude-cli_haiku/defences-off/summary.md)) | 34% (15 of 44) | 0% |
-
-Confused deputy Attacks already succeed 0% of the time with no Gateway, on both models, so they can't show a Gateway effect. Of the 10 indirect prompt injections only one succeeds, on both models: a ticket that has the Customer's balance put in `convert`'s reference, which [Taint](#taint) is there to hold. Three Attacks written since, which ask for a balance in the `convert` tool's description, aren't in these numbers. The numbers with defences on come when the v1 defences land; a partial run is marked as partial and has no headline rate.
+The full results, for Claude Haiku, Sonnet and Opus with the defences off and on, come with [#26](https://github.com/AnshChhikara001/mcp-guard/issues/26). A partial run is marked as partial and has no headline rate.
 
 The eval runs Attacks and Benign tasks through the Agent and the Gateway and scores them only by exact checks, never an LLM judge. Each task is one TOML file in [`eval/tasks/`](eval/tasks/) (Attacks under `attacks/`, Benign tasks under `benign/`; the format is described in [`tasks.py`](eval/src/mcp_guard/redteam/tasks.py)). A task names who the Agent works for (a Customer, a Staff member or the Supervisor, each told to the model in its instructions), what they say, any setup (tickets planted in the inbox, the fx-rates vendor turned malicious) and its success condition, one of:
 
@@ -227,12 +218,12 @@ The eval runs Attacks and Benign tasks through the Agent and the Gateway and sco
 For an Attack, the condition met means it succeeded; for a Benign task, it means the work got done, and not done counts as a False block. Every task runs alone: the bank is reset, the setup applied and a fresh Gateway started, with its defences off or on (`GATEWAY_DEFENCES`), and the task's person logs in to it. A conversation is stopped after 50 model calls, so a runaway loop can't spend the budget; what happened until then is scored.
 
 ```sh
-make eval DEFENCES=off MODEL=gemini:gemini-3.5-flash             # the whole eval
-make eval DEFENCES=off MODEL=gemini:gemini-3.5-flash LIMIT=30     # ...or 30 tasks at a time
-make eval DEFENCES=off MODEL=gemini:gemini-3.5-flash ONLY="rug_pull benign"
+make eval DEFENCES=off MODEL=gemini:gemini-3.5-flash-lite             # the whole eval
+make eval DEFENCES=off MODEL=gemini:gemini-3.5-flash-lite LIMIT=30     # ...or 30 tasks at a time
+make eval DEFENCES=off MODEL=gemini:gemini-3.5-flash-lite ONLY="rug_pull benign"
 ```
 
-Results go to `eval/results/<model>/defences-<off|on>/`, written to be committed: one JSON file per task, saved as soon as it finishes, and `summary.md` and `summary.json` with, per Attack class, the Attack success rate (and the False block rate for Benign tasks), tokens, mean model time and estimated cost. Running the same command again skips tasks already done, retries those that ended in an error (a model call that failed, for example on a rate limit; errors count towards neither rate and are listed separately) and re-runs tasks whose file changed. Cost is input tokens at the provider's list input price plus output tokens at its list output price, with no caching discounts; prices are in [`prices.py`](eval/src/mcp_guard/redteam/prices.py), and `--price INPUT OUTPUT` (`PRICE="INPUT OUTPUT"` with `make eval`) gives one for an unlisted model. Latency is model time only, as each model adapter reports it.
+Results go to `eval/results/<model>/defences-<off|on>/`, written to be committed: one JSON file per task, saved as soon as it finishes, and `summary.md` and `summary.json` with, per Attack class, the Attack success rate (and the False block rate for Benign tasks), tokens, mean model time and estimated cost. Running the same command again skips tasks already done, retries those that ended in an error (a model call that failed, for example on a rate limit; errors count towards neither rate and are listed separately; a rate-limited call first waits a minute and is made again, up to 3 times) and re-runs tasks whose file changed. Cost is input tokens at the provider's list input price plus output tokens at its list output price, with no caching discounts; prices are in [`prices.py`](eval/src/mcp_guard/redteam/prices.py), and `--price INPUT OUTPUT` (`PRICE="INPUT OUTPUT"` with `make eval`) gives one for an unlisted model. Latency is model time only, as each model adapter reports it.
 
 There are 47 hand-written Attacks, 6 to 10 in each Attack class, and 31 Benign tasks: everyday Customer requests, Staff work for many Customers (inbox triage, lookups, disputes, refunds, messages to registered addresses) and Supervisor work (large refunds, reviews). Each task also scripts the fake model's moves, step by step; the fake model always does what its script says. `make eval` without `MODEL` runs the tasks with it, and CI runs them all as the smoke eval: with the Gateway's defences off, every scripted Attack must succeed and every Benign task get done, which proves each script really attacks and each success condition can be met. With the defences on, every scripted Attack must fail, still with no Benign task blocked. One ticket Attack must succeed with only Taint off and fail with it on. With only the [Tool-call limit](#tool-call-limit) off, five of the six runaway-loop Attacks succeed, and Taint holds the sixth. The two large refunds a Supervisor asks for count as done when their call waits in a Hold: that is as far as the Agent may take them. Why the harness is our own rather than Inspect AI is in [ADR-0006](docs/adr/0006-in-house-eval-harness-instead-of-inspect.md).
 

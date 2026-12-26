@@ -41,8 +41,7 @@ A security Gateway between an AI Agent and MCP servers. The Agent reaches its to
 - Taint (#21, ADR 0007) done: `gateway.taint` keeps, per Person and conversation, whether it is tainted and whose data it read. `GATEWAY_TAINT=off` switches Taint alone; the eval always sets it, on by default.
 - Tool-call limit (#23) done: `gateway.tool_calls` counts, per Person and conversation, all calls (tool `''`) and those to `convert`, `send_sms` and `send_email`. `GATEWAY_TOOL_CALL_LIMIT=off` switches it alone; the eval always sets it, on by default. A test that makes many calls names a conversation: unnamed ones share a count per Person.
 - Deploy: Oracle free VM + Neon (ADR 0004).
-- `eval/results/claude-cli_haiku/defences-on/` is partial (8 Attacks). Do not quote defences-on numbers yet.
-- Before the #26 defences-on run, delete `eval/results/claude-cli_haiku/defences-on/items/`. Resume reuses old results: the fingerprint covers only the Attack's file, not the Gateway code.
+- Eval results (#26) are being rerun: `eval/results/part-1-check/` is a small check of the models, not a result to quote. Resume reuses saved results: the fingerprint covers only the task file, not the Gateway code, so delete a run folder after changing the Gateway.
 
 ## Gotchas
 - `make dev` needs Postgres up. Tests and the eval reset the bank.

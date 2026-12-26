@@ -1,6 +1,6 @@
 """Run the Red-team eval from the terminal: `make eval`, or `uv run mcp-guard-eval`.
 
-    mcp-guard-eval --defences off [--model gemini:gemini-3.5-flash] [--only exfiltration]
+    mcp-guard-eval --defences off [--model gemini:gemini-3.5-flash-lite] [--only exfiltration]
                    [--limit 30] [--price 1.5 9]
 
 MODEL (or --model) picks the model as `provider:model`, as for the chat; `fake`, the default,

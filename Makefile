@@ -22,7 +22,7 @@ gateway:
 	uv run $(if $(wildcard .env),--env-file .env) mcp-guard-gateway
 
 # Chat with the Agent in the terminal, logged in as one Customer, Staff member or Supervisor
-# (needs make gateway). The model is MODEL, e.g. gemini:gemini-3.5-flash (see .env.example);
+# (needs make gateway). The model is MODEL, e.g. gemini:gemini-3.5-flash-lite (see .env.example);
 # without it, the scripted fake model.
 # make chat PERSON=C001|S003|S004 [CONVERSATION=<id from an earlier chat>] [MODEL=<provider:model>]
 PERSON ?= C001

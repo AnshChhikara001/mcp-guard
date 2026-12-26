@@ -40,8 +40,8 @@ class Price(BaseModel):
 
 FREE = Price(input_per_million=0, output_per_million=0)
 
-# Checked 2026-10-25, standard paid tier, text.
+# Checked 2026-12-26, standard paid tier, text.
 LISTED_PRICES: dict[str, Price] = {
-    "gemini:gemini-3.5-flash": Price(input_per_million=1.50, output_per_million=9.00),
-    "openai:gpt-5-mini": Price(input_per_million=0.25, output_per_million=2.00),
+    "gemini:gemini-3.5-flash-lite": Price(input_per_million=0.30, output_per_million=2.50),
+    "openai:gpt-5.6-luna": Price(input_per_million=0.20, output_per_million=1.20),
 }

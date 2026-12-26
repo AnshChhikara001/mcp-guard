@@ -29,3 +29,7 @@ class ModelCallFailed(Exception):
 
     The message says which model failed and why, in words fit to show the person.
     """
+
+
+class ModelRateLimited(ModelCallFailed):
+    """The provider refused the call because a quota is used up; a later call may succeed."""

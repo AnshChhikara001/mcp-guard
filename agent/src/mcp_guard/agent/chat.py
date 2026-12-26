@@ -4,7 +4,7 @@ Run it with `make chat PERSON=S003`, or `uv run mcp-guard-chat --person S003`. T
 must be running (`make gateway`); the chat logs in to it as that person, and their role comes
 from the login reply. GATEWAY_URL and DATABASE_URL pick where the Gateway and the
 conversation store are. MODEL picks the model, as `provider:model` (for example
-`gemini:gemini-3.5-flash`); without it, the scripted fake model answers.
+`gemini:gemini-3.5-flash-lite`); without it, the scripted fake model answers.
 MODEL_ADAPTERS_FILE names a Python file outside the repository with further providers.
 OTEL_EXPORTER_OTLP_ENDPOINT turns tracing on (see tracing.py).
 Pass --conversation with an earlier ID to carry that conversation on, even after the chat
