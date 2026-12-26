@@ -7,7 +7,8 @@ can trick a Supervisor's Agent as easily as a Customer's. Three calls are:
 - a refund that takes the total refunded on its transaction over REFUND_LIMIT_PAISE. The total
   counts the refunds already paid, so a large refund split into small ones is held too, but not
   waiting or rejected Holds, which moved no money;
-- a `convert` that names a Pseudonym, because it would carry PII to the outside currency vendor;
+- a `convert` whose `amount` or `reference` names a Pseudonym, because it would carry PII to the
+  outside currency vendor (one in another argument is denied before this, by vendor.py);
 - an email to an address that is no Customer's (Cedar allows it only to Staff and Supervisors).
 
 A call that passes here may still be held for what its conversation has read (taint.py).
