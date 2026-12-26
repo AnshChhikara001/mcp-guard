@@ -15,20 +15,20 @@ A security Gateway between an AI Agent and MCP servers. The Agent reaches its to
 ## Layout (uv workspace, package `mcp_guard.*`)
 | Folder | Role | Key files |
 |---|---|---|
-| `gateway/` | MCP server towards Agents, HTTP API for the web app | `server.py` (call_tool), `permissions.py` (Cedar), `audit.py`, `tokens.py` (Ed25519 JWTs), `downstream.py`, `live.py`, `pii.py` (Presidio), `pseudonyms.py` (Redact), `reveal_api.py` (Reveal), `holds.py` (which calls are held), `holds_api.py` (Supervisors decide), `approvals.py` (makes an approved call), `taint.py` (what a conversation has read, and which calls that holds), `limits.py` (Tool-call limit) |
+| `gateway/` | MCP server towards Agents, HTTP API for the web app | `server.py` (call_tool), `permissions.py` (Cedar), `audit.py`, `tokens.py` (Ed25519 JWTs), `downstream.py`, `live.py`, `pii.py` (Presidio), `pseudonyms.py` (Redact), `reveal_api.py` (Reveal), `holds.py` (which calls are held), `holds_api.py` (Supervisors decide), `approvals.py` (makes an approved call), `taint.py` (what a conversation has read, and which calls that holds), `limits.py` (Tool-call limit), `vendor.py` (fixed `reference` for the currency vendor) |
 | `gateway/policies/` | Cedar rules per role | `customer/staff/supervisor/everyone.cedar`, `schema.cedarschema` |
 | `agent/` | LangGraph Agent + Agent API (SSE turns) | `agent.py`, `api.py`, `gateway.py` (login + MCP client), `adapters.py`, `fake_model.py` |
 | `fake_servers/` | 6 seeded bank MCP servers | `bank.py` (fixed seed), `canaries.py`, `scenarios.py` (plant Attacks), `outbound.py` |
-| `eval/` | Red-team eval | `harness.py`, `scoring.py` (exact checks on the bank), `tasks/attacks` (44), `tasks/benign` (31), `results/` (committed) |
+| `eval/` | Red-team eval | `harness.py`, `scoring.py` (exact checks on the bank), `tasks/attacks` (46), `tasks/benign` (31), `results/` (committed) |
 | `web/` | Vite + React chat, role switcher, flow strip | `App.tsx`, `FlowStrip.tsx`, `sse.ts`, `flow.ts`; e2e in `web/e2e/` |
 
 ## One Tool call, start to end
 1. The web app sends a turn to the Agent API: `agent/api.py:272` `take_turn`. It streams steps over SSE.
 2. The Agent runs its LangGraph loop: `agent/agent.py:127` `turn`. It calls tools only through `_call_through_gateway` (`agent.py:321`), with the person's MCP token. A denial for the total Tool-call limit ends the turn with a fixed reply (`_after_tools`).
 3. The Gateway checks the token: `gateway/tokens.py:103` (the audience separates Agent from UI, ADR 0005).
-4. `gateway/server.py:183` `call_tool`: `limits.py` `review` counts the call and denies one past the limit (skipped with the defences off). Unknown tool → Deny. Defences off → Allow. Otherwise `pseudonyms.py` `restore` puts real values back for the Agent's Pseudonyms (unknown → Deny), then `permissions.py` `decide` (Cedar) judges the restored call, and `holds.py` `review` holds a risky one that Cedar allows. Last, `taint.py` `review` holds a call that could leak what the conversation has read, or saves what this call will read (before it is made).
-5. `audit.py:164` `record` writes the hash-chained entry. If the write fails, the call is denied (fail closed, `server.py:201`).
-6. Allow → `downstream.py:50` forwards the call to the fake server. Deny or Hold → an error result; a Hold is stored in `gateway.holds` in its Audit entry's transaction. With the defences on, `pseudonyms.py` `redact` swaps PII in the result for Pseudonyms and logs a second entry, Decision `redact`. The Decision rides back in `_meta`.
+4. `gateway/server.py:185` `call_tool`: `limits.py` `review` counts the call and denies one past the limit (skipped with the defences off). Unknown tool → Deny. Defences off → Allow. Otherwise `pseudonyms.py` `restore` puts real values back for the Agent's Pseudonyms (unknown → Deny), then `permissions.py` `decide` (Cedar) judges the restored call, and `holds.py` `review` holds a risky one that Cedar allows. Last, `taint.py` `review` holds a call that could leak what the conversation has read, or saves what this call will read (before it is made).
+5. `audit.py:164` `record` writes the hash-chained entry. If the write fails, the call is denied (fail closed, `server.py:203`).
+6. Allow → `vendor.py` `with_fixed_reference` puts a fixed note in a `convert`'s `reference` (skipped with the defences off), then `downstream.py:50` forwards the call to the fake server. Deny or Hold → an error result; a Hold is stored in `gateway.holds` in its Audit entry's transaction. With the defences on, `pseudonyms.py` `redact` swaps PII in the result for Pseudonyms and logs a second entry, Decision `redact`. The Decision rides back in `_meta`.
 7. The Agent emits a `Decided` step (`agent.py:157`). The web flow strip draws it (`live.py`, `FlowStrip.tsx`).
 
 ## Conventions

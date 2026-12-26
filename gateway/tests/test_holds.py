@@ -160,7 +160,9 @@ async def test_a_conversion_that_carries_a_customers_detail_to_the_vendor_is_hel
     assert "held, reference H-" in error_message(with_phone)
     assert "pii_to_vendor" in error_message(with_phone)
     assert decision_of(without) == "allow"
-    assert [arguments["reference"] for _, _, arguments in guarded_bank.outbound()] == ["Trip"]
+    assert [arguments["reference"] for _, _, arguments in guarded_bank.outbound()] == [
+        "Currency conversion"
+    ]
 
 
 OUTSIDE_EMAIL = {"to": "me@elsewhere.example", "subject": "Hi", "body": "Hi"}

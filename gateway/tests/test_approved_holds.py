@@ -315,7 +315,8 @@ async def test_a_conversion_approved_several_times_at_once_reaches_the_vendor_on
 
     assert await approve_at_once(gateway, reference) == [200, 409, 409, 409]
     [(_, tool, arguments)] = guarded_bank.outbound()
-    assert (tool, "<PHONE_1>" in arguments["reference"]) == ("convert", False)
+    # The text the Supervisor approved, not the fixed note an allowed conversion carries.
+    assert (tool, arguments["reference"]) == ("convert", "for +91 9845012376")
 
 
 async def test_an_agent_reads_only_its_own_persons_holds_in_its_own_conversation(

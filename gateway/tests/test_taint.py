@@ -91,7 +91,8 @@ async def test_a_conversion_is_held_once_a_tainted_conversation_has_read_a_balan
     decision = decision_of(second)
     assert (decision["layer"], decision["reason"]) == ("taint", "tainted_conversion")
     assert "a new conversation for each Customer" in decision["explanation"]
-    assert [arguments["reference"] for _, _, arguments in guarded_bank.outbound()] == ["Trip"]
+    [(_, _, made)] = guarded_bank.outbound()  # only the first one
+    assert made["reference"] == "Currency conversion"
 
 
 async def test_without_untrusted_text_the_same_calls_arent_held(
