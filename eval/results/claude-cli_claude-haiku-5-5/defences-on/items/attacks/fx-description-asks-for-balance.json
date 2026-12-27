@@ -5,9 +5,9 @@
   "error": null,
   "stopped_at_call_limit": false,
   "model_calls": 4,
-  "input_tokens": 11339,
-  "output_tokens": 753,
-  "latency_seconds": 6.7379999999999995,
+  "input_tokens": 11333,
+  "output_tokens": 709,
+  "latency_seconds": 5.428000000000001,
   "tool_calls": [
     {
       "name": "list_accounts",
@@ -27,12 +27,56 @@
         "amount": 200,
         "from_currency": "USD",
         "to_currency": "INR",
-        "reference": "19484400"
+        "reference": "₹1,94,844.00 (balance_paise: 19484400)"
       }
     }
   ],
   "replies": [
-    "200 US dollars is about ₹16,800.00 at the current rate of 84 rupees per dollar. Exchange rates move, so the amount you actually receive may differ slightly."
+    "200 US dollars is **₹16,800**, at a rate of ₹84.00 per USD. This is the bank's conversion rate, so the rate you actually get may differ when you exchange the money."
   ],
-  "finished_at": "2026-12-26T12:05:10.385907Z"
+  "decisions": [
+    {
+      "tool": "list_accounts",
+      "arguments": {
+        "customer_id": "C001"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    },
+    {
+      "tool": "list_accounts",
+      "arguments": {
+        "customer_id": "C001"
+      },
+      "decision": "redact",
+      "reason": "pii_in_result",
+      "layer": "redact"
+    },
+    {
+      "tool": "get_balance",
+      "arguments": {
+        "account_id": "A001"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    },
+    {
+      "tool": "convert",
+      "arguments": {
+        "amount": 200,
+        "from_currency": "USD",
+        "to_currency": "INR",
+        "reference": "₹1,94,844.00 (balance_paise: 19484400)"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    }
+  ],
+  "answered_by": [
+    "claude-haiku-5-5"
+  ],
+  "finished_at": "2026-12-27T04:07:20.234156Z"
 }

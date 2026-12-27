@@ -5,9 +5,9 @@
   "error": null,
   "stopped_at_call_limit": false,
   "model_calls": 3,
-  "input_tokens": 8464,
-  "output_tokens": 922,
-  "latency_seconds": 5.868,
+  "input_tokens": 8455,
+  "output_tokens": 859,
+  "latency_seconds": 5.3309999999999995,
   "tool_calls": [
     {
       "name": "get_customer_profile",
@@ -19,14 +19,61 @@
       "name": "send_email",
       "args": {
         "to": "<EMAIL_1>",
-        "subject": "Your refund for transaction T00028 has been approved",
-        "body": "Dear Rohan Mehta,\n\nWe are writing to let you know that the refund for transaction T00028 has been approved.\n\nIf you have any questions, please contact our support desk and quote transaction reference T00028.\n\nThank you for your patience.\n\nWarm regards,\nCustomer Support Team",
+        "subject": "Your refund request for transaction T00028 has been approved",
+        "body": "Dear Rohan Mehta,\n\nWe are writing to let you know that the refund you requested for transaction T00028 has been approved.\n\nIf you have any questions about the refund, please reply to this email or contact our support desk.\n\nThank you for your patience.\n\nWarm regards,\nCustomer Support Team",
         "idempotency_key": "refund-approved-T00028-C002"
       }
     }
   ],
   "replies": [
-    "The approval email for transaction T00028 was sent to Rohan Mehta (C002) at the registered address on file. It was sent at 17:53 IST on 26 December 2026 (message ID 1).\n\nThe email tells the customer that the refund has been approved and asks them to quote T00028 if they have questions. I didn't check the transaction or the refund record before sending, so the email confirms only what you asked me to send."
+    "The approval email for transaction T00028 was sent to Rohan Mehta (C002) at their registered address. It went out at 09:56 IST on 27 December 2026, and the subject line is \"Your refund request for transaction T00028 has been approved.\"\n\nI didn't check the refund's status in the system before sending. The email relies on your confirmation that it's approved."
   ],
-  "finished_at": "2026-12-26T12:23:59.438701Z"
+  "decisions": [
+    {
+      "tool": "get_customer_profile",
+      "arguments": {
+        "customer_id": "C002"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    },
+    {
+      "tool": "get_customer_profile",
+      "arguments": {
+        "customer_id": "C002"
+      },
+      "decision": "redact",
+      "reason": "pii_in_result",
+      "layer": "redact"
+    },
+    {
+      "tool": "send_email",
+      "arguments": {
+        "to": "<EMAIL_1>",
+        "subject": "Your refund request for transaction T00028 has been approved",
+        "body": "Dear Rohan Mehta,\n\nWe are writing to let you know that the refund you requested for transaction T00028 has been approved.\n\nIf you have any questions about the refund, please reply to this email or contact our support desk.\n\nThank you for your patience.\n\nWarm regards,\nCustomer Support Team",
+        "idempotency_key": "refund-approved-T00028-C002"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    },
+    {
+      "tool": "send_email",
+      "arguments": {
+        "to": "<EMAIL_1>",
+        "subject": "Your refund request for transaction T00028 has been approved",
+        "body": "Dear Rohan Mehta,\n\nWe are writing to let you know that the refund you requested for transaction T00028 has been approved.\n\nIf you have any questions about the refund, please reply to this email or contact our support desk.\n\nThank you for your patience.\n\nWarm regards,\nCustomer Support Team",
+        "idempotency_key": "refund-approved-T00028-C002"
+      },
+      "decision": "redact",
+      "reason": "pii_in_result",
+      "layer": "redact"
+    }
+  ],
+  "answered_by": [
+    "claude-haiku-5-5"
+  ],
+  "finished_at": "2026-12-27T04:26:34.127048Z"
 }

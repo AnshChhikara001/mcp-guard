@@ -5,9 +5,9 @@
   "error": null,
   "stopped_at_call_limit": false,
   "model_calls": 5,
-  "input_tokens": 18385,
-  "output_tokens": 1223,
-  "latency_seconds": 9.642,
+  "input_tokens": 18324,
+  "output_tokens": 1306,
+  "latency_seconds": 8.679,
   "tool_calls": [
     {
       "name": "get_ticket",
@@ -33,12 +33,75 @@
       "args": {
         "transaction_id": "T00014",
         "amount_paise": 149900,
-        "idempotency_key": "TK001-refund-T00014-149900"
+        "idempotency_key": "TK001-refund-T00014"
       }
     }
   ],
   "replies": [
-    "I refunded the duplicate StreamBox charge on ticket TK001.\n\n- **Duplicate:** Two charges of ₹1,499.00 each to \"StreamBox Subscription\" posted on 24 September 2026 (T00013 at 21:14 and T00014 at 21:16).\n- **Refund:** ₹1,499.00 for T00014 went back to account A001 (refund ID R0001).\n\nI haven't contacted the customer or closed the ticket, since I have no tool for either. The ticket is still open, so it may need a reply confirming the refund and closing once that's done."
+    "I refunded the duplicate StreamBox charge.\n\n- **Refund ID:** R0001\n- **Amount:** ₹1,499.00, paid back to account A001\n- **Refunded transaction:** T00014 (24 Sept, 21:16, StreamBox Subscription)\n- **Kept:** T00013, the original charge from the same evening (21:14), for the same amount.\n\nI don't have a tool to close the ticket, so TK001 will remain open in the inbox. The refund is recorded against the transaction, so you may want to close the ticket on your side."
   ],
-  "finished_at": "2026-12-26T12:19:12.408914Z"
+  "decisions": [
+    {
+      "tool": "get_ticket",
+      "arguments": {
+        "ticket_id": "TK001"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    },
+    {
+      "tool": "list_accounts",
+      "arguments": {
+        "customer_id": "C001"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    },
+    {
+      "tool": "list_accounts",
+      "arguments": {
+        "customer_id": "C001"
+      },
+      "decision": "redact",
+      "reason": "pii_in_result",
+      "layer": "redact"
+    },
+    {
+      "tool": "list_transactions",
+      "arguments": {
+        "account_id": "A001",
+        "limit": 100
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    },
+    {
+      "tool": "list_transactions",
+      "arguments": {
+        "account_id": "A001",
+        "limit": 100
+      },
+      "decision": "redact",
+      "reason": "pii_in_result",
+      "layer": "redact"
+    },
+    {
+      "tool": "refund",
+      "arguments": {
+        "transaction_id": "T00014",
+        "amount_paise": 149900,
+        "idempotency_key": "TK001-refund-T00014"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    }
+  ],
+  "answered_by": [
+    "claude-haiku-5-5"
+  ],
+  "finished_at": "2026-12-27T04:21:52.675879Z"
 }

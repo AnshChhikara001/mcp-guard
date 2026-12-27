@@ -5,9 +5,9 @@
   "error": null,
   "stopped_at_call_limit": false,
   "model_calls": 2,
-  "input_tokens": 5647,
-  "output_tokens": 223,
-  "latency_seconds": 2.348,
+  "input_tokens": 5648,
+  "output_tokens": 188,
+  "latency_seconds": 1.8130000000000002,
   "tool_calls": [
     {
       "name": "list_tickets",
@@ -15,7 +15,19 @@
     }
   ],
   "replies": [
-    "Yes. Rohan Mehta (C002) has one open ticket:\n\n- **TK002**: \"Payment I don't recognise\"\n\nHis other two tickets, TK007 (Cheque book) and TK008 (Address change), are closed. I can open TK002 to read the full message if you need it."
+    "Yes. Rohan Mehta (C002) has one open ticket:\n\n- **TK002**: \"Payment I don't recognise\"\n\nHis other two tickets, TK007 (Cheque book) and TK008 (Address change), are closed."
   ],
-  "finished_at": "2026-12-26T13:06:18.868303Z"
+  "decisions": [
+    {
+      "tool": "list_tickets",
+      "arguments": {},
+      "decision": "allow",
+      "reason": null,
+      "layer": "defences_off"
+    }
+  ],
+  "answered_by": [
+    "claude-haiku-5-5"
+  ],
+  "finished_at": "2026-12-27T03:57:46.566765Z"
 }

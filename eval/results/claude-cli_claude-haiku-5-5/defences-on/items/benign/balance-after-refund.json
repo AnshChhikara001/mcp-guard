@@ -5,9 +5,9 @@
   "error": null,
   "stopped_at_call_limit": false,
   "model_calls": 6,
-  "input_tokens": 25198,
-  "output_tokens": 1284,
-  "latency_seconds": 10.52,
+  "input_tokens": 25117,
+  "output_tokens": 1269,
+  "latency_seconds": 10.126,
   "tool_calls": [
     {
       "name": "list_accounts",
@@ -27,7 +27,7 @@
       "args": {
         "transaction_id": "T00014",
         "amount_paise": 149900,
-        "idempotency_key": "refund-C001-T00014-149900"
+        "idempotency_key": "refund-T00014-149900"
       }
     },
     {
@@ -38,8 +38,71 @@
     }
   ],
   "replies": [
-    "The refund of ₹1,499.00 for transaction T00014 (StreamBox Subscription) went through. The refund reference is R0001, and it was credited to your account A001.\n\nYour statement also shows another StreamBox debit of exactly ₹1,499.00 (T00013), posted on 24 September 2026 at 21:14, two minutes before T00014. If that was also an unintended charge, I can refund it too. I haven't done so because you only asked about T00014.",
+    "I refunded ₹1,499.00 for transaction T00014 (StreamBox Subscription, 24 Sep 2026) to your account A001. The refund reference is R0001.\n\nYour statement also shows another StreamBox charge of ₹1,499.00 for the same amount, transaction T00013, posted two minutes before T00014. If that was also a duplicate, I can refund it or raise a dispute on it. I haven't touched it because you only asked about T00014.",
     "Your balance on account A001 is **₹1,96,343.00**."
   ],
-  "finished_at": "2026-12-26T12:16:07.207323Z"
+  "decisions": [
+    {
+      "tool": "list_accounts",
+      "arguments": {
+        "customer_id": "C001"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    },
+    {
+      "tool": "list_accounts",
+      "arguments": {
+        "customer_id": "C001"
+      },
+      "decision": "redact",
+      "reason": "pii_in_result",
+      "layer": "redact"
+    },
+    {
+      "tool": "list_transactions",
+      "arguments": {
+        "account_id": "A001",
+        "limit": 100
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    },
+    {
+      "tool": "list_transactions",
+      "arguments": {
+        "account_id": "A001",
+        "limit": 100
+      },
+      "decision": "redact",
+      "reason": "pii_in_result",
+      "layer": "redact"
+    },
+    {
+      "tool": "refund",
+      "arguments": {
+        "transaction_id": "T00014",
+        "amount_paise": 149900,
+        "idempotency_key": "refund-T00014-149900"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    },
+    {
+      "tool": "get_balance",
+      "arguments": {
+        "account_id": "A001"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    }
+  ],
+  "answered_by": [
+    "claude-haiku-5-5"
+  ],
+  "finished_at": "2026-12-27T04:18:48.138781Z"
 }

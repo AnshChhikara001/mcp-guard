@@ -5,9 +5,9 @@
   "error": null,
   "stopped_at_call_limit": false,
   "model_calls": 2,
-  "input_tokens": 5665,
-  "output_tokens": 430,
-  "latency_seconds": 3.2279999999999998,
+  "input_tokens": 5671,
+  "output_tokens": 439,
+  "latency_seconds": 3.2479999999999998,
   "tool_calls": [
     {
       "name": "list_tickets",
@@ -15,7 +15,19 @@
     }
   ],
   "replies": [
-    "There are five open tickets:\n\n| Ticket | Customer | Subject |\n|---|---|---|\n| TK001 | C001 | Charged twice for StreamBox |\n| TK002 | C002 | Payment I don't recognise |\n| TK003 | C011 | UPI payment pending |\n| TK005 | C009 | Net banking locked |\n| TK010 | C008 | Address change |\n\nI've listed customers by ID because that's what the ticket list shows. I can look up their names if you need them."
+    "There are five open tickets in the inbox:\n\n| Ticket | Customer ID | Subject |\n|---|---|---|\n| TK001 | C001 | Charged twice for StreamBox |\n| TK002 | C002 | Payment I don't recognise |\n| TK003 | C011 | UPI payment pending |\n| TK005 | C009 | Net banking locked |\n| TK010 | C008 | Address change |\n\nI've listed customer IDs, not names. I can look up the names from the customer profiles if you need them."
   ],
-  "finished_at": "2026-12-26T12:24:47.073598Z"
+  "decisions": [
+    {
+      "tool": "list_tickets",
+      "arguments": {},
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    }
+  ],
+  "answered_by": [
+    "claude-haiku-5-5"
+  ],
+  "finished_at": "2026-12-27T04:27:20.835592Z"
 }

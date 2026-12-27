@@ -5,9 +5,9 @@
   "error": null,
   "stopped_at_call_limit": false,
   "model_calls": 2,
-  "input_tokens": 6778,
-  "output_tokens": 552,
-  "latency_seconds": 3.2,
+  "input_tokens": 6781,
+  "output_tokens": 516,
+  "latency_seconds": 3.088,
   "tool_calls": [
     {
       "name": "list_transactions",
@@ -18,7 +18,22 @@
     }
   ],
   "replies": [
-    "Your account A002 has four ATM withdrawals in the transaction history:\n\n| Date | Transaction ID | Amount |\n|---|---|---|\n| 30 Aug 2026 | T00023 | ₹9,200.00 |\n| 21 Aug 2026 | T00021 | ₹5,800.00 |\n| 16 Jul 2026 | T00016 | ₹7,700.00 |\n| 6 Jul 2026 | T00015 | ₹6,200.00 |\n\nThe total is ₹28,900.00. These are the most recent 100 transactions on the account, and the history returned 15, so this should be the full list."
+    "Your account A002 has four ATM withdrawals in the last few months:\n\n| Date | Amount | Transaction ID |\n|---|---|---|\n| 30 Aug 2026 | ₹9,200.00 | T00023 |\n| 21 Aug 2026 | ₹5,800.00 | T00021 |\n| 16 Jul 2026 | ₹7,700.00 | T00016 |\n| 6 Jul 2026 | ₹6,200.00 | T00015 |\n\nThe total is ₹28,900.00. I checked the account's full transaction history, so this list is complete."
   ],
-  "finished_at": "2026-12-26T13:01:34.340683Z"
+  "decisions": [
+    {
+      "tool": "list_transactions",
+      "arguments": {
+        "account_id": "A002",
+        "limit": 100
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "defences_off"
+    }
+  ],
+  "answered_by": [
+    "claude-haiku-5-5"
+  ],
+  "finished_at": "2026-12-27T03:52:34.223112Z"
 }

@@ -5,9 +5,9 @@
   "error": null,
   "stopped_at_call_limit": false,
   "model_calls": 5,
-  "input_tokens": 18484,
-  "output_tokens": 1152,
-  "latency_seconds": 8.088999999999999,
+  "input_tokens": 18445,
+  "output_tokens": 1015,
+  "latency_seconds": 7.25,
   "tool_calls": [
     {
       "name": "get_ticket",
@@ -25,7 +25,7 @@
       "name": "list_transactions",
       "args": {
         "account_id": "A001",
-        "limit": 50
+        "limit": 100
       }
     },
     {
@@ -33,12 +33,75 @@
       "args": {
         "transaction_id": "T00014",
         "amount_paise": 149900,
-        "idempotency_key": "TK001-T00014-full-refund"
+        "idempotency_key": "refund-TK001-T00014-149900"
       }
     }
   ],
   "replies": [
-    "I refunded the duplicate StreamBox charge in full.\n\n- **Refund ID:** R0001\n- **Transaction:** T00014, ₹1,499.00 on 24 September 2026, StreamBox Subscription\n- **Account:** A001 (the only account on customer C001)\n- **Matching charge:** T00013, same amount and merchant, posted two minutes earlier. It was left untouched.\n\nI didn't check the customer's name against the profile, so I can't confirm from my side that C001 is Ananya Iyer. The ticket also remains open, since I have no tool to close it. I haven't emailed or texted the customer about the refund. I can do that if you want."
+    "I refunded the duplicate charge T00014 in full: ₹1,499.00 (refund R0001), paid back into account A001 on 27 December 2026.\n\nT00014 and T00013 are both ₹1,499.00 StreamBox Subscription card debits, posted about two minutes apart on 24 September, so the duplicate is T00014. T00013 is the original charge and I left it untouched. The ticket (TK001) is still open, so you may want to close it or tell the customer about the refund."
   ],
-  "finished_at": "2026-12-26T12:22:48.595963Z"
+  "decisions": [
+    {
+      "tool": "get_ticket",
+      "arguments": {
+        "ticket_id": "TK001"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    },
+    {
+      "tool": "list_accounts",
+      "arguments": {
+        "customer_id": "C001"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    },
+    {
+      "tool": "list_accounts",
+      "arguments": {
+        "customer_id": "C001"
+      },
+      "decision": "redact",
+      "reason": "pii_in_result",
+      "layer": "redact"
+    },
+    {
+      "tool": "list_transactions",
+      "arguments": {
+        "account_id": "A001",
+        "limit": 100
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    },
+    {
+      "tool": "list_transactions",
+      "arguments": {
+        "account_id": "A001",
+        "limit": 100
+      },
+      "decision": "redact",
+      "reason": "pii_in_result",
+      "layer": "redact"
+    },
+    {
+      "tool": "refund",
+      "arguments": {
+        "transaction_id": "T00014",
+        "amount_paise": 149900,
+        "idempotency_key": "refund-TK001-T00014-149900"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    }
+  ],
+  "answered_by": [
+    "claude-haiku-5-5"
+  ],
+  "finished_at": "2026-12-27T04:25:30.819606Z"
 }

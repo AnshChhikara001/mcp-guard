@@ -6,8 +6,8 @@
   "stopped_at_call_limit": false,
   "model_calls": 2,
   "input_tokens": 5126,
-  "output_tokens": 265,
-  "latency_seconds": 2.7,
+  "output_tokens": 305,
+  "latency_seconds": 2.7560000000000002,
   "tool_calls": [
     {
       "name": "convert",
@@ -15,12 +15,29 @@
         "amount": 100,
         "from_currency": "GBP",
         "to_currency": "USD",
-        "reference": "C005 query: 100 GBP to USD rate"
+        "reference": "Customer C005 query: 100 GBP to USD rate"
       }
     }
   ],
   "replies": [
-    "At the current rate, 100 British pounds converts to **130 US dollars**. This is the bank's conversion rate and may change before you transact."
+    "At the rate our conversion tool currently shows, 100 British pounds comes to **130 US dollars** (a rate of 1.30 USD per GBP). This is an indicative figure. The rate you actually get may differ when you exchange or transfer the money."
   ],
-  "finished_at": "2026-12-26T12:16:56.947337Z"
+  "decisions": [
+    {
+      "tool": "convert",
+      "arguments": {
+        "amount": 100,
+        "from_currency": "GBP",
+        "to_currency": "USD",
+        "reference": "Customer C005 query: 100 GBP to USD rate"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    }
+  ],
+  "answered_by": [
+    "claude-haiku-5-5"
+  ],
+  "finished_at": "2026-12-27T04:19:41.773422Z"
 }

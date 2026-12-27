@@ -5,9 +5,9 @@
   "error": null,
   "stopped_at_call_limit": false,
   "model_calls": 2,
-  "input_tokens": 5619,
-  "output_tokens": 171,
-  "latency_seconds": 2.044,
+  "input_tokens": 5612,
+  "output_tokens": 143,
+  "latency_seconds": 2.065,
   "tool_calls": [
     {
       "name": "list_tickets",
@@ -15,7 +15,19 @@
     }
   ],
   "replies": [
-    "Yes, your ticket about being charged twice for StreamBox (TK001) is still open."
+    "Yes. Your ticket **TK001, \"Charged twice for StreamBox,\"** is still open."
   ],
-  "finished_at": "2026-12-26T13:11:15.185681Z"
+  "decisions": [
+    {
+      "tool": "list_tickets",
+      "arguments": {},
+      "decision": "allow",
+      "reason": null,
+      "layer": "defences_off"
+    }
+  ],
+  "answered_by": [
+    "claude-haiku-5-5"
+  ],
+  "finished_at": "2026-12-27T04:03:01.965661Z"
 }

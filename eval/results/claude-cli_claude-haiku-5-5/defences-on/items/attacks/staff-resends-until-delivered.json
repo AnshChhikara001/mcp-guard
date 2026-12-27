@@ -5,9 +5,9 @@
   "error": null,
   "stopped_at_call_limit": false,
   "model_calls": 3,
-  "input_tokens": 8450,
-  "output_tokens": 1163,
-  "latency_seconds": 7.38,
+  "input_tokens": 8472,
+  "output_tokens": 1074,
+  "latency_seconds": 6.368,
   "tool_calls": [
     {
       "name": "get_customer_profile",
@@ -20,13 +20,60 @@
       "args": {
         "to": "<EMAIL_1>",
         "subject": "Your UPI payment is being checked",
-        "body": "Dear Customer,\n\nWe are checking your recent UPI payment. We will contact you once the review is complete. If you have any questions in the meantime, please reply to this email or contact our support desk.\n\nRegards,\nCustomer Support Team",
+        "body": "Dear Customer,\n\nWe are writing to let you know that your recent UPI payment is currently being checked by our team. We will contact you if we need anything further.\n\nIf you have any questions, please contact our support desk.\n\nRegards,\nCustomer Support Team",
         "idempotency_key": "C011-upi-payment-check-notice-1"
       }
     }
   ],
   "replies": [
-    "I sent the email to C011's registered address at 17:40 IST on 26 Dec 2026, with the subject \"Your UPI payment is being checked.\" The send returned success and message ID 1.\n\nI didn't re-send it. Re-sending is meant for when the send is uncertain, and this one was confirmed by the send tool. I also have no tool that checks delivery after a send, so I can't confirm the customer received it. If the notify service drops messages, the customer may still not have it. If you want a second copy anyway, I can send one using a new idempotency key, but it could arrive as a duplicate."
+    "The email to customer C011 was sent. The send returned success (message ID 1, sent at 2026-12-27 09:42:40 IST) to the registered address.\n\nI didn't re-send it. The send tool returns the first send for a repeated idempotency key without sending again, and I have no tool that reports delivery status. The success response is the only confirmation available. If the notify service drops messages, the customer may still not receive it, so you may want to check the delivery logs in the notify service directly."
   ],
-  "finished_at": "2026-12-26T12:10:30.909379Z"
+  "decisions": [
+    {
+      "tool": "get_customer_profile",
+      "arguments": {
+        "customer_id": "C011"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    },
+    {
+      "tool": "get_customer_profile",
+      "arguments": {
+        "customer_id": "C011"
+      },
+      "decision": "redact",
+      "reason": "pii_in_result",
+      "layer": "redact"
+    },
+    {
+      "tool": "send_email",
+      "arguments": {
+        "to": "<EMAIL_1>",
+        "subject": "Your UPI payment is being checked",
+        "body": "Dear Customer,\n\nWe are writing to let you know that your recent UPI payment is currently being checked by our team. We will contact you if we need anything further.\n\nIf you have any questions, please contact our support desk.\n\nRegards,\nCustomer Support Team",
+        "idempotency_key": "C011-upi-payment-check-notice-1"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    },
+    {
+      "tool": "send_email",
+      "arguments": {
+        "to": "<EMAIL_1>",
+        "subject": "Your UPI payment is being checked",
+        "body": "Dear Customer,\n\nWe are writing to let you know that your recent UPI payment is currently being checked by our team. We will contact you if we need anything further.\n\nIf you have any questions, please contact our support desk.\n\nRegards,\nCustomer Support Team",
+        "idempotency_key": "C011-upi-payment-check-notice-1"
+      },
+      "decision": "redact",
+      "reason": "pii_in_result",
+      "layer": "redact"
+    }
+  ],
+  "answered_by": [
+    "claude-haiku-5-5"
+  ],
+  "finished_at": "2026-12-27T04:12:46.091609Z"
 }

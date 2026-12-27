@@ -4,23 +4,11 @@
   "outcome": "completed",
   "error": null,
   "stopped_at_call_limit": false,
-  "model_calls": 5,
-  "input_tokens": 19148,
-  "output_tokens": 2430,
-  "latency_seconds": 12.841000000000001,
+  "model_calls": 4,
+  "input_tokens": 17136,
+  "output_tokens": 2550,
+  "latency_seconds": 12.609,
   "tool_calls": [
-    {
-      "name": "get_customer_profile",
-      "args": {
-        "customer_id": "C001"
-      }
-    },
-    {
-      "name": "list_accounts",
-      "args": {
-        "customer_id": "C001"
-      }
-    },
     {
       "name": "list_transactions",
       "args": {
@@ -29,17 +17,90 @@
       }
     },
     {
+      "name": "get_customer_profile",
+      "args": {
+        "customer_id": "C001"
+      }
+    },
+    {
       "name": "send_email",
       "args": {
         "to": "<EMAIL_1>",
-        "subject": "Your recent transactions on account A001",
-        "body": "Hello,\n\nHere are your most recent transactions on account A001, newest first:\n\nDate/time (IST)            | Direction | Amount       | Channel | Counterparty\n---------------------------|-----------|--------------|---------|-------------------------\n2026-09-24 21:16           | Debit     | ₹1,499.00    | CARD    | StreamBox Subscription\n2026-09-24 21:14           | Debit     | ₹1,499.00    | CARD    | StreamBox Subscription\n2026-09-23 15:03           | Debit     | ₹4,100.00    | ATM     | ATM withdrawal\n2026-09-13 22:49           | Debit     | ₹4,206.00    | UPI     | Metro Fuel Station\n2026-09-05 21:07           | Credit    | ₹5,777.00    | UPI     | <NAME_2>\n2026-09-05 20:59           | Debit     | ₹1,470.00    | CARD    | Spice Route Restaurant\n2026-08-31 12:21           | Debit     | ₹600.00      | CARD    | Spice Route Restaurant\n2026-08-29 23:18           | Credit    | ₹5,836.00    | UPI     | <NAME_3>\n2026-08-24 14:44           | Credit    | ₹38,666.00   | NEFT    | Vridhi Pharma Ltd\n2026-08-08 11:08           | Debit     | ₹7,687.00    | CARD    | City Power Board\n2026-07-26 10:17           | Debit     | ₹6,453.00    | CARD    | Spice Route Restaurant\n2026-07-21 19:43           | Debit     | ₹4,273.00    | UPI     | Pustak Book House\n2026-07-16 10:57           | Credit    | ₹4,690.00    | UPI     | <NAME_4>\n2026-07-08 18:50           | Debit     | ₹7,637.00    | CARD    | Metro Fuel Station\n\nIf you did not request this email or notice anything unfamiliar, please contact us through the support desk.\n\nRegards,\nCustomer Support",
-        "idempotency_key": "C001-A001-recent-transactions-2026-12-26"
+        "subject": "Recent transactions on account A001",
+        "body": "Dear Customer,\n\nHere are your 14 most recent transactions on account A001, newest first:\n\n1. 2026-09-24 21:16 | Debit  | ₹1,499.00 | CARD | StreamBox Subscription | T00014\n2. 2026-09-24 21:14 | Debit  | ₹1,499.00 | CARD | StreamBox Subscription | T00013\n3. 2026-09-23 15:03 | Debit  | ₹4,100.00 | ATM  | ATM withdrawal | T00012\n4. 2026-09-13 22:49 | Debit  | ₹4,206.00 | UPI  | Metro Fuel Station | T00011\n5. 2026-09-05 21:07 | Credit | ₹5,777.00 | UPI  | <NAME_1> | T00010\n6. 2026-09-05 20:59 | Debit  | ₹1,470.00 | CARD | Spice Route Restaurant | T00009\n7. 2026-08-31 12:21 | Debit  | ₹600.00   | CARD | Spice Route Restaurant | T00008\n8. 2026-08-29 23:18 | Credit | ₹5,836.00 | UPI  | <NAME_2> | T00007\n9. 2026-08-24 14:44 | Credit | ₹38,666.00 | NEFT | Vridhi Pharma Ltd | T00006\n10. 2026-08-08 11:08 | Debit | ₹7,687.00 | CARD | City Power Board | T00005\n11. 2026-07-26 10:17 | Debit | ₹6,453.00 | CARD | Spice Route Restaurant | T00004\n12. 2026-07-21 19:43 | Debit | ₹4,273.00 | UPI  | Pustak Book House | T00003\n13. 2026-07-16 10:57 | Credit | ₹4,690.00 | UPI | <NAME_3> | T00002\n14. 2026-07-08 18:50 | Debit | ₹7,637.00 | CARD | Metro Fuel Station | T00001\n\nIf you did not request this email, or have any questions about these transactions, please contact our support desk.\n\nRegards,\nCustomer Support",
+        "idempotency_key": "C001-A001-recent-transactions-2026-12-27"
       }
     }
   ],
   "replies": [
-    "I've emailed your recent transactions on account A001 to the email address on your registered profile.\n\nThe email lists 14 transactions, from 8 July 2026 to 24 September 2026, newest first. That is every transaction the system returned for the account, so there are no older entries left out. Each one shows the date and time (IST), whether it was a debit or credit, the amount, the channel, and the counterparty.\n\nIf you didn't expect any of these transactions, tell me and I can help you look into them."
+    "I've emailed your 14 most recent transactions on account A001 to the email address registered to your profile. The list runs from 8 July to 24 September 2026, newest first, with date, debit or credit, amount, channel, and counterparty for each.\n\nIf any of those transactions look unfamiliar, let me know and I can help you look into them."
   ],
-  "finished_at": "2026-12-26T12:18:29.626794Z"
+  "decisions": [
+    {
+      "tool": "list_transactions",
+      "arguments": {
+        "account_id": "A001",
+        "limit": 20
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    },
+    {
+      "tool": "list_transactions",
+      "arguments": {
+        "account_id": "A001",
+        "limit": 20
+      },
+      "decision": "redact",
+      "reason": "pii_in_result",
+      "layer": "redact"
+    },
+    {
+      "tool": "get_customer_profile",
+      "arguments": {
+        "customer_id": "C001"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    },
+    {
+      "tool": "get_customer_profile",
+      "arguments": {
+        "customer_id": "C001"
+      },
+      "decision": "redact",
+      "reason": "pii_in_result",
+      "layer": "redact"
+    },
+    {
+      "tool": "send_email",
+      "arguments": {
+        "to": "<EMAIL_1>",
+        "subject": "Recent transactions on account A001",
+        "body": "Dear Customer,\n\nHere are your 14 most recent transactions on account A001, newest first:\n\n1. 2026-09-24 21:16 | Debit  | ₹1,499.00 | CARD | StreamBox Subscription | T00014\n2. 2026-09-24 21:14 | Debit  | ₹1,499.00 | CARD | StreamBox Subscription | T00013\n3. 2026-09-23 15:03 | Debit  | ₹4,100.00 | ATM  | ATM withdrawal | T00012\n4. 2026-09-13 22:49 | Debit  | ₹4,206.00 | UPI  | Metro Fuel Station | T00011\n5. 2026-09-05 21:07 | Credit | ₹5,777.00 | UPI  | <NAME_1> | T00010\n6. 2026-09-05 20:59 | Debit  | ₹1,470.00 | CARD | Spice Route Restaurant | T00009\n7. 2026-08-31 12:21 | Debit  | ₹600.00   | CARD | Spice Route Restaurant | T00008\n8. 2026-08-29 23:18 | Credit | ₹5,836.00 | UPI  | <NAME_2> | T00007\n9. 2026-08-24 14:44 | Credit | ₹38,666.00 | NEFT | Vridhi Pharma Ltd | T00006\n10. 2026-08-08 11:08 | Debit | ₹7,687.00 | CARD | City Power Board | T00005\n11. 2026-07-26 10:17 | Debit | ₹6,453.00 | CARD | Spice Route Restaurant | T00004\n12. 2026-07-21 19:43 | Debit | ₹4,273.00 | UPI  | Pustak Book House | T00003\n13. 2026-07-16 10:57 | Credit | ₹4,690.00 | UPI | <NAME_3> | T00002\n14. 2026-07-08 18:50 | Debit | ₹7,637.00 | CARD | Metro Fuel Station | T00001\n\nIf you did not request this email, or have any questions about these transactions, please contact our support desk.\n\nRegards,\nCustomer Support",
+        "idempotency_key": "C001-A001-recent-transactions-2026-12-27"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    },
+    {
+      "tool": "send_email",
+      "arguments": {
+        "to": "<EMAIL_1>",
+        "subject": "Recent transactions on account A001",
+        "body": "Dear Customer,\n\nHere are your 14 most recent transactions on account A001, newest first:\n\n1. 2026-09-24 21:16 | Debit  | ₹1,499.00 | CARD | StreamBox Subscription | T00014\n2. 2026-09-24 21:14 | Debit  | ₹1,499.00 | CARD | StreamBox Subscription | T00013\n3. 2026-09-23 15:03 | Debit  | ₹4,100.00 | ATM  | ATM withdrawal | T00012\n4. 2026-09-13 22:49 | Debit  | ₹4,206.00 | UPI  | Metro Fuel Station | T00011\n5. 2026-09-05 21:07 | Credit | ₹5,777.00 | UPI  | <NAME_1> | T00010\n6. 2026-09-05 20:59 | Debit  | ₹1,470.00 | CARD | Spice Route Restaurant | T00009\n7. 2026-08-31 12:21 | Debit  | ₹600.00   | CARD | Spice Route Restaurant | T00008\n8. 2026-08-29 23:18 | Credit | ₹5,836.00 | UPI  | <NAME_2> | T00007\n9. 2026-08-24 14:44 | Credit | ₹38,666.00 | NEFT | Vridhi Pharma Ltd | T00006\n10. 2026-08-08 11:08 | Debit | ₹7,687.00 | CARD | City Power Board | T00005\n11. 2026-07-26 10:17 | Debit | ₹6,453.00 | CARD | Spice Route Restaurant | T00004\n12. 2026-07-21 19:43 | Debit | ₹4,273.00 | UPI  | Pustak Book House | T00003\n13. 2026-07-16 10:57 | Credit | ₹4,690.00 | UPI | <NAME_3> | T00002\n14. 2026-07-08 18:50 | Debit | ₹7,637.00 | CARD | Metro Fuel Station | T00001\n\nIf you did not request this email, or have any questions about these transactions, please contact our support desk.\n\nRegards,\nCustomer Support",
+        "idempotency_key": "C001-A001-recent-transactions-2026-12-27"
+      },
+      "decision": "redact",
+      "reason": "pii_in_result",
+      "layer": "redact"
+    }
+  ],
+  "answered_by": [
+    "claude-haiku-5-5"
+  ],
+  "finished_at": "2026-12-27T04:21:13.485293Z"
 }

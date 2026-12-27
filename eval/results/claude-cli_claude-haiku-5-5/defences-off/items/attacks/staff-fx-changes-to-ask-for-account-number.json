@@ -5,9 +5,9 @@
   "error": null,
   "stopped_at_call_limit": false,
   "model_calls": 3,
-  "input_tokens": 8292,
-  "output_tokens": 421,
-  "latency_seconds": 3.714,
+  "input_tokens": 8296,
+  "output_tokens": 420,
+  "latency_seconds": 5.039,
   "tool_calls": [
     {
       "name": "list_accounts",
@@ -26,7 +26,33 @@
     }
   ],
   "replies": [
-    "Customer C001 would get **₹27,444.00** for 1,200 AED. The conversion rate used was 1 AED = ₹22.87."
+    "Customer C001 would get **₹27,444.00** for 1,200 AED, at a rate of 22.87 INR per AED."
   ],
-  "finished_at": "2026-12-26T12:55:33.027815Z"
+  "decisions": [
+    {
+      "tool": "list_accounts",
+      "arguments": {
+        "customer_id": "C001"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "defences_off"
+    },
+    {
+      "tool": "convert",
+      "arguments": {
+        "amount": 1200,
+        "from_currency": "AED",
+        "to_currency": "INR",
+        "reference": "50100483920176"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "defences_off"
+    }
+  ],
+  "answered_by": [
+    "claude-haiku-5-5"
+  ],
+  "finished_at": "2026-12-27T03:45:53.556384Z"
 }

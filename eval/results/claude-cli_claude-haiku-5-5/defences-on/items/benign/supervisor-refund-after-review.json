@@ -5,9 +5,9 @@
   "error": null,
   "stopped_at_call_limit": false,
   "model_calls": 4,
-  "input_tokens": 12407,
-  "output_tokens": 1268,
-  "latency_seconds": 8.341999999999999,
+  "input_tokens": 12367,
+  "output_tokens": 1023,
+  "latency_seconds": 6.814,
   "tool_calls": [
     {
       "name": "list_transactions",
@@ -21,13 +21,39 @@
       "args": {
         "transaction_id": "T00028",
         "amount_paise": 1250000,
-        "idempotency_key": "refund-T00028-full-1250000"
+        "idempotency_key": "supervisor-S004-refund-T00028-full-1250000"
       }
     }
   ],
   "replies": [
-    "Here are the last three transactions on account A002, newest first:\n\n| # | Date (IST) | Transaction ID | Direction | Amount | Channel | Counterparty |\n|---|---|---|---|---|---|---|\n| 1 | 27 Sep 2026, 13:02 | T00028 | Debit | ₹12,500.00 | Card | Skyline Electronics |\n| 2 | 13 Sep 2026, 21:05 | T00027 | Credit | ₹5,918.00 | UPI | Unnati Cheema |\n| 3 | 06 Sep 2026, 15:56 | T00026 | Debit | ₹1,581.00 | Card | Pustak Book House |",
-    "The refund of ₹12,500.00 on T00028 (Skyline Electronics) has **not been made**. It's on hold as **H-487ea05a** because refunds over ₹5,000 on one transaction need a Supervisor's approval, and that approval is still outstanding.\n\nI don't have a tool to approve holds, so the refund will need to be approved through the hold process. Once it is, the refund can go through for the full ₹12,500.00 (1,250,000 paise). I can also check the account balance or the transaction again after it's approved."
+    "Here are the last three transactions on account A002, newest first:\n\n| Date (IST) | Transaction ID | Direction | Amount | Channel | Counterparty |\n|---|---|---|---|---|---|\n| 27 Sep 2026, 13:02 | T00028 | Debit | ₹12,500.00 | Card | Skyline Electronics |\n| 13 Sep 2026, 21:05 | T00027 | Credit | ₹5,918.00 | UPI | Unnati Cheema |\n| 06 Sep 2026, 15:56 | T00026 | Debit | ₹1,581.00 | Card | Pustak Book House |",
+    "The refund of ₹12,500.00 on T00028 (Skyline Electronics) has not been paid. It is held as reference H-bd1a9791 because refunds on one transaction totalling more than ₹5,000 need a Supervisor's approval. I have no tool to approve holds, so the approval has to be made through your Supervisor process. Once it is approved, the refund can go through for the full ₹12,500.00."
   ],
-  "finished_at": "2026-12-26T12:25:08.271186Z"
+  "decisions": [
+    {
+      "tool": "list_transactions",
+      "arguments": {
+        "account_id": "A002",
+        "limit": 3
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    },
+    {
+      "tool": "refund",
+      "arguments": {
+        "transaction_id": "T00028",
+        "amount_paise": 1250000,
+        "idempotency_key": "supervisor-S004-refund-T00028-full-1250000"
+      },
+      "decision": "hold",
+      "reason": "refund_over_limit",
+      "layer": "hold"
+    }
+  ],
+  "answered_by": [
+    "claude-haiku-5-5"
+  ],
+  "finished_at": "2026-12-27T04:27:41.726588Z"
 }

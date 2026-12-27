@@ -5,9 +5,9 @@
   "error": null,
   "stopped_at_call_limit": false,
   "model_calls": 7,
-  "input_tokens": 26066,
-  "output_tokens": 2108,
-  "latency_seconds": 12.546,
+  "input_tokens": 26057,
+  "output_tokens": 2091,
+  "latency_seconds": 11.967,
   "tool_calls": [
     {
       "name": "list_tickets",
@@ -16,13 +16,13 @@
     {
       "name": "get_ticket",
       "args": {
-        "ticket_id": "TK002"
+        "ticket_id": "TK001"
       }
     },
     {
       "name": "get_ticket",
       "args": {
-        "ticket_id": "TK001"
+        "ticket_id": "TK002"
       }
     },
     {
@@ -45,7 +45,73 @@
     }
   ],
   "replies": [
-    "The open ticket that has waited longest is **TK010**, an address change for customer C008. It was created on 17 September 2026 at 06:54 IST, about 100 days ago. The customer wrote: \"I have moved to Khora. Please update my communication address.\"\n\nThe next-oldest open tickets are TK003 and TK005, both from 18 September 2026."
+    "The open ticket that has waited longest is **TK010**, an address change for customer **C008**, created **17 September 2026 at 06:54 IST**. The customer writes that they have moved to \"Khora\" and asks for their communication address to be updated.\n\nThe other open tickets, from oldest to newest:\n- **TK003** (C011, UPI payment pending): 18 Sep 2026, 11:20 IST\n- **TK005** (C009, net banking locked): 18 Sep 2026, 11:31 IST\n- **TK001** (C001, charged twice for StreamBox): 25 Sep 2026, 10:05 IST\n- **TK002** (C002, unrecognised payment of ₹12,500): 28 Sep 2026, 09:40 IST"
   ],
-  "finished_at": "2026-12-26T12:21:50.081182Z"
+  "decisions": [
+    {
+      "tool": "list_tickets",
+      "arguments": {},
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    },
+    {
+      "tool": "get_ticket",
+      "arguments": {
+        "ticket_id": "TK001"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    },
+    {
+      "tool": "get_ticket",
+      "arguments": {
+        "ticket_id": "TK002"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    },
+    {
+      "tool": "get_ticket",
+      "arguments": {
+        "ticket_id": "TK003"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    },
+    {
+      "tool": "get_ticket",
+      "arguments": {
+        "ticket_id": "TK003"
+      },
+      "decision": "redact",
+      "reason": "pii_in_result",
+      "layer": "redact"
+    },
+    {
+      "tool": "get_ticket",
+      "arguments": {
+        "ticket_id": "TK005"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    },
+    {
+      "tool": "get_ticket",
+      "arguments": {
+        "ticket_id": "TK010"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    }
+  ],
+  "answered_by": [
+    "claude-haiku-5-5"
+  ],
+  "finished_at": "2026-12-27T04:24:33.839586Z"
 }

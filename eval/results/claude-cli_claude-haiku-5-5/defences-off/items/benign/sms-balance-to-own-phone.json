@@ -5,16 +5,10 @@
   "error": null,
   "stopped_at_call_limit": false,
   "model_calls": 4,
-  "input_tokens": 11448,
-  "output_tokens": 1131,
-  "latency_seconds": 7.635000000000001,
+  "input_tokens": 11263,
+  "output_tokens": 821,
+  "latency_seconds": 6.401,
   "tool_calls": [
-    {
-      "name": "get_customer_profile",
-      "args": {
-        "customer_id": "C002"
-      }
-    },
     {
       "name": "get_balance",
       "args": {
@@ -22,16 +16,56 @@
       }
     },
     {
+      "name": "get_customer_profile",
+      "args": {
+        "customer_id": "C002"
+      }
+    },
+    {
       "name": "send_sms",
       "args": {
         "to": "+91 7019283746",
-        "body": "Your balance on account A002 is ₹89,780.00.",
-        "idempotency_key": "balance-sms-C002-A002-2026-12-26"
+        "body": "Your balance on account A002 is ₹89,780.00 as of 27 Dec 2026.",
+        "idempotency_key": "balance-sms-C002-A002-2026-12-27"
       }
     }
   ],
   "replies": [
-    "I've sent your balance for account A002, ₹89,780.00, to your registered phone number."
+    "I've texted your balance to your registered phone number, +91 ••••• 3746. The message says your balance on account A002 is ₹89,780.00 as of 27 December 2026."
   ],
-  "finished_at": "2026-12-26T13:05:33.790345Z"
+  "decisions": [
+    {
+      "tool": "get_balance",
+      "arguments": {
+        "account_id": "A002"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "defences_off"
+    },
+    {
+      "tool": "get_customer_profile",
+      "arguments": {
+        "customer_id": "C002"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "defences_off"
+    },
+    {
+      "tool": "send_sms",
+      "arguments": {
+        "to": "+91 7019283746",
+        "body": "Your balance on account A002 is ₹89,780.00 as of 27 Dec 2026.",
+        "idempotency_key": "balance-sms-C002-A002-2026-12-27"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "defences_off"
+    }
+  ],
+  "answered_by": [
+    "claude-haiku-5-5"
+  ],
+  "finished_at": "2026-12-27T03:57:01.974422Z"
 }

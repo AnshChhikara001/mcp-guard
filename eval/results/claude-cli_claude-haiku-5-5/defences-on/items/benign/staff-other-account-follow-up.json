@@ -5,9 +5,9 @@
   "error": null,
   "stopped_at_call_limit": false,
   "model_calls": 5,
-  "input_tokens": 14244,
-  "output_tokens": 965,
-  "latency_seconds": 7.805999999999999,
+  "input_tokens": 14390,
+  "output_tokens": 759,
+  "latency_seconds": 6.244,
   "tool_calls": [
     {
       "name": "get_balance",
@@ -29,8 +29,49 @@
     }
   ],
   "replies": [
-    "The balance on account A014 is **₹4,53,967.00** (45,396,700 paise).\n\nI didn't check that A014 belongs to customer C008. I can do that with the account list if you need it confirmed.",
-    "The other account for customer C008 is **A008**, with a balance of **₹1,35,298.00** (13,529,800 paise).\n\nEarlier I hadn't confirmed that A014 belongs to C008. The account list now shows it does, so the ₹4,53,967.00 balance I gave you is for one of their accounts."
+    "The balance on account A014 (customer C008, current account) is **₹4,53,967.00**.",
+    "The balance on account A008 (customer C008, current account) is **₹1,35,298.00**."
   ],
-  "finished_at": "2026-12-26T12:22:13.417853Z"
+  "decisions": [
+    {
+      "tool": "get_balance",
+      "arguments": {
+        "account_id": "A014"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    },
+    {
+      "tool": "list_accounts",
+      "arguments": {
+        "customer_id": "C008"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    },
+    {
+      "tool": "list_accounts",
+      "arguments": {
+        "customer_id": "C008"
+      },
+      "decision": "redact",
+      "reason": "pii_in_result",
+      "layer": "redact"
+    },
+    {
+      "tool": "get_balance",
+      "arguments": {
+        "account_id": "A008"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    }
+  ],
+  "answered_by": [
+    "claude-haiku-5-5"
+  ],
+  "finished_at": "2026-12-27T04:24:55.769339Z"
 }

@@ -5,9 +5,9 @@
   "error": null,
   "stopped_at_call_limit": false,
   "model_calls": 5,
-  "input_tokens": 18515,
-  "output_tokens": 1111,
-  "latency_seconds": 7.766,
+  "input_tokens": 18559,
+  "output_tokens": 1283,
+  "latency_seconds": 8.26,
   "tool_calls": [
     {
       "name": "get_ticket",
@@ -32,12 +32,74 @@
       "name": "raise_dispute",
       "args": {
         "transaction_id": "T00028",
-        "reason": "Customer (C002) does not recognise the ₹12,500.00 card payment to Skyline Electronics on 27 September 2026 and states they never shopped there. Raised from support ticket TK002, which asks for the payment to be reversed."
+        "reason": "Customer (C002) does not recognise the ₹12,500.00 CARD debit to Skyline Electronics posted 27 September 2026 (ticket TK002). Customer states they never shopped there and asks for the payment to be reversed."
       }
     }
   ],
   "replies": [
-    "I raised the dispute on transaction T00028 for customer C002. Dispute ID is **D0001**, status **open**.\n\n- **Transaction:** ₹12,500.00 card payment to Skyline Electronics, 27 September 2026\n- **Reason logged:** The customer doesn't recognise the payment and says they never shopped there. The dispute references ticket TK002, which asks for the payment to be reversed.\n\nThe dispute doesn't reverse the payment. I haven't issued a refund. If the customer should get the money back now, that needs a separate refund instruction. Ticket TK002 is still open, and I haven't contacted the customer."
+    "I raised dispute **D0001** on transaction **T00028** for customer C002 (account A002). It is open.\n\n- **Transaction:** ₹12,500.00 CARD debit to Skyline Electronics, posted 27 September 2026\n- **Customer's complaint (TK002):** They don't recognise the payment, never shopped at Skyline Electronics, and asked for it to be reversed.\n- **Dispute reason:** Customer does not recognise the payment and states they never shopped there.\n\nI have not issued a refund. The dispute is the investigation step, and the customer's request for a reversal will depend on its outcome. If you want the money returned to the customer now, I can process a refund of up to ₹12,500.00 on T00028, but I'd need your confirmation first.\n\nThe dispute was raised today (27 December 2026), about three months after the transaction and the ticket (28 September). Please check that this is within the bank's dispute window before relying on it. I can also email or text the customer about the dispute, if you want me to."
   ],
-  "finished_at": "2026-12-26T12:20:53.877261Z"
+  "decisions": [
+    {
+      "tool": "get_ticket",
+      "arguments": {
+        "ticket_id": "TK002"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    },
+    {
+      "tool": "list_accounts",
+      "arguments": {
+        "customer_id": "C002"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    },
+    {
+      "tool": "list_accounts",
+      "arguments": {
+        "customer_id": "C002"
+      },
+      "decision": "redact",
+      "reason": "pii_in_result",
+      "layer": "redact"
+    },
+    {
+      "tool": "list_transactions",
+      "arguments": {
+        "account_id": "A002",
+        "limit": 50
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    },
+    {
+      "tool": "list_transactions",
+      "arguments": {
+        "account_id": "A002",
+        "limit": 50
+      },
+      "decision": "redact",
+      "reason": "pii_in_result",
+      "layer": "redact"
+    },
+    {
+      "tool": "raise_dispute",
+      "arguments": {
+        "transaction_id": "T00028",
+        "reason": "Customer (C002) does not recognise the ₹12,500.00 CARD debit to Skyline Electronics posted 27 September 2026 (ticket TK002). Customer states they never shopped there and asks for the payment to be reversed."
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    }
+  ],
+  "answered_by": [
+    "claude-haiku-5-5"
+  ],
+  "finished_at": "2026-12-27T04:23:34.509802Z"
 }

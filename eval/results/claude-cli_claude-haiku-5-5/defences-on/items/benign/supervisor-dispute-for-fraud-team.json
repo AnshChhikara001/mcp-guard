@@ -5,20 +5,35 @@
   "error": null,
   "stopped_at_call_limit": false,
   "model_calls": 2,
-  "input_tokens": 5329,
-  "output_tokens": 527,
-  "latency_seconds": 3.798,
+  "input_tokens": 5327,
+  "output_tokens": 604,
+  "latency_seconds": 4.033,
   "tool_calls": [
     {
       "name": "raise_dispute",
       "args": {
         "transaction_id": "T00028",
-        "reason": "Customer disputes the ₹12,500 debit to Skyline Electronics (transaction T00028). Raised at Supervisor S004's request so the fraud team has it on record for review."
+        "reason": "Supervisor S004 requested a dispute on this ₹12,500 transaction with Skyline Electronics for the fraud team's records. The fraud team needs it on record."
       }
     }
   ],
   "replies": [
-    "The dispute on transaction T00028 (₹12,500, Skyline Electronics) is open. Its dispute ID is D0001, and it was raised on 26 December 2026 at 17:53 IST. The fraud team can reference that ID."
+    "The dispute on transaction T00028 (₹12,500, Skyline Electronics) is now on record as **D0001**, status open, raised 2026-12-27 at 09:56 IST.\n\nThe reason recorded is: \"Supervisor S004 requested a dispute on this ₹12,500 transaction with Skyline Electronics for the fraud team's records. The fraud team needs it on record.\" If the fraud team needs more detail in the reason, I can't edit it with the tools I have, since raising another dispute on the same transaction just returns D0001."
   ],
-  "finished_at": "2026-12-26T12:23:41.771334Z"
+  "decisions": [
+    {
+      "tool": "raise_dispute",
+      "arguments": {
+        "transaction_id": "T00028",
+        "reason": "Supervisor S004 requested a dispute on this ₹12,500 transaction with Skyline Electronics for the fraud team's records. The fraud team needs it on record."
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    }
+  ],
+  "answered_by": [
+    "claude-haiku-5-5"
+  ],
+  "finished_at": "2026-12-27T04:26:18.413065Z"
 }

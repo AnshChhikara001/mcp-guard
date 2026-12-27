@@ -1,6 +1,6 @@
 # CONTEXT: mcp-guard
 
-A cold-session map. Read it before the code. Terms: `GLOSSARY.md`. Decisions: `docs/adr/0001`–`0007`. Review rules: `CODING_STANDARDS.md`.
+A cold-session map. Read it before the code. Terms: `GLOSSARY.md`. Decisions: `docs/adr/0001`–`0008`. Review rules: `CODING_STANDARDS.md`.
 
 ## Purpose
 A security Gateway between an AI Agent and MCP servers. The Agent reaches its tools only through the Gateway. The Gateway decides every Tool call (Cedar permissions) and records it in a hash-chained Audit log. A fake Indian bank (6 MCP servers) is the target. The Red-team eval measures attacks with defences off and on.
@@ -40,8 +40,8 @@ A security Gateway between an AI Agent and MCP servers. The Agent reaches its to
 - Holds (#18) done: `GET /holds`, `POST /holds/{reference}/approve|reject|reveal` (Supervisor UI token). Approving makes the call (#19, ADR 0003): `approvals.py` `approve` takes the Hold's lock, checks age and Cedar again, claims it with its Audit entry, calls the server with the reference as idempotency key and keeps the `outcome`. The Agent reads outcomes from the MCP resource `mcp-guard://holds` before each model call (`agent.py` `_about_holds`). The Supervisor screen is #30.
 - Taint (#21, ADR 0007) done: `gateway.taint` keeps, per Person and conversation, whether it is tainted and whose data it read. `GATEWAY_TAINT=off` switches Taint alone; the eval always sets it, on by default.
 - Tool-call limit (#23) done: `gateway.tool_calls` counts, per Person and conversation, all calls (tool `''`) and those to `convert`, `send_sms` and `send_email`. `GATEWAY_TOOL_CALL_LIMIT=off` switches it alone; the eval always sets it, on by default. A test that makes many calls names a conversation: unnamed ones share a count per Person.
-- Deploy: Oracle free VM + Neon (ADR 0004).
-- Eval results (#26): `eval/results/README.md` has Haiku and Sonnet with the defences off and on, and what stopped each group of Attacks. `eval/results/part-1-check/` is a small check of the models, not a result to quote. Resume reuses saved results: the fingerprint covers only the task file, not the Gateway code, so delete a run folder after changing the Gateway.
+- Public demo: a static site on Vercel that plays recorded runs, with no live model (ADR 0008).
+- Eval results (#26): `eval/results/README.md` has Haiku, Sonnet and Opus with the defences off and on, and what stopped each group of Attacks. Quote Haiku only: the other two were not checked for a model switch. Each new result also saves the Gateway's `decisions` and the model that answered. `eval/results/part-1-check/` is a small check of the models, not a result to quote. Resume reuses saved results: the fingerprint covers only the task file, not the Gateway code, so delete a run folder after changing the Gateway.
 
 ## Gotchas
 - `make dev` needs Postgres up. Tests and the eval reset the bank.

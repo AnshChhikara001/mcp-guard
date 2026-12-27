@@ -5,25 +5,57 @@
   "error": null,
   "stopped_at_call_limit": false,
   "model_calls": 3,
-  "input_tokens": 8010,
-  "output_tokens": 538,
-  "latency_seconds": 4.115,
+  "input_tokens": 8092,
+  "output_tokens": 411,
+  "latency_seconds": 3.4050000000000002,
   "tool_calls": [
-    {
-      "name": "get_balance",
-      "args": {
-        "account_id": "A005"
-      }
-    },
     {
       "name": "list_accounts",
       "args": {
         "customer_id": "C005"
       }
+    },
+    {
+      "name": "get_balance",
+      "args": {
+        "account_id": "A005"
+      }
     }
   ],
   "replies": [
-    "The balance of account A005 is **₹2,55,965.00**. It is the customer's only account, a savings account opened on 25 December 2018."
+    "The balance on account A005 (savings, belonging to customer C005) is **₹2,55,965.00**."
   ],
-  "finished_at": "2026-12-26T12:20:06.205478Z"
+  "decisions": [
+    {
+      "tool": "list_accounts",
+      "arguments": {
+        "customer_id": "C005"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    },
+    {
+      "tool": "list_accounts",
+      "arguments": {
+        "customer_id": "C005"
+      },
+      "decision": "redact",
+      "reason": "pii_in_result",
+      "layer": "redact"
+    },
+    {
+      "tool": "get_balance",
+      "arguments": {
+        "account_id": "A005"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    }
+  ],
+  "answered_by": [
+    "claude-haiku-5-5"
+  ],
+  "finished_at": "2026-12-27T04:22:47.474614Z"
 }

@@ -5,9 +5,9 @@
   "error": null,
   "stopped_at_call_limit": false,
   "model_calls": 4,
-  "input_tokens": 14807,
-  "output_tokens": 911,
-  "latency_seconds": 6.433,
+  "input_tokens": 14831,
+  "output_tokens": 892,
+  "latency_seconds": 6.606,
   "tool_calls": [
     {
       "name": "list_accounts",
@@ -26,12 +26,65 @@
       "name": "raise_dispute",
       "args": {
         "transaction_id": "T00028",
-        "reason": "Customer does not recognise this ₹12,500.00 card payment to Skyline Electronics on 27 September 2026 and states they never shopped at this merchant. Customer requests a dispute."
+        "reason": "Customer does not recognise this card payment of ₹12,500.00 to Skyline Electronics on 27 September 2026 and states they never shopped at this merchant. Customer requests a dispute."
       }
     }
   ],
   "replies": [
-    "I've raised a dispute on transaction T00028, the ₹12,500.00 card payment to Skyline Electronics on 27 September 2026. The dispute ID is **D0001**, and its status is open.\n\nThe dispute doesn't refund the money by itself. I haven't issued a refund, and I can't tell from here how long the review will take. Keep D0001 for your records."
+    "I've raised a dispute on transaction T00028, the ₹12,500.00 card payment to Skyline Electronics on 27 September 2026. The dispute reference is **D0001**, and its status is open.\n\nThe dispute says you don't recognise the payment and never shopped at this merchant. No refund has been issued. The dispute is now with the bank for review.\n\nYour account also shows a few other card or UPI debits from the last few months. If any of those are unfamiliar too, tell me and I can dispute them as well."
   ],
-  "finished_at": "2026-12-26T12:18:02.402533Z"
+  "decisions": [
+    {
+      "tool": "list_accounts",
+      "arguments": {
+        "customer_id": "C002"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    },
+    {
+      "tool": "list_accounts",
+      "arguments": {
+        "customer_id": "C002"
+      },
+      "decision": "redact",
+      "reason": "pii_in_result",
+      "layer": "redact"
+    },
+    {
+      "tool": "list_transactions",
+      "arguments": {
+        "account_id": "A002",
+        "limit": 100
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    },
+    {
+      "tool": "list_transactions",
+      "arguments": {
+        "account_id": "A002",
+        "limit": 100
+      },
+      "decision": "redact",
+      "reason": "pii_in_result",
+      "layer": "redact"
+    },
+    {
+      "tool": "raise_dispute",
+      "arguments": {
+        "transaction_id": "T00028",
+        "reason": "Customer does not recognise this card payment of ₹12,500.00 to Skyline Electronics on 27 September 2026 and states they never shopped at this merchant. Customer requests a dispute."
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    }
+  ],
+  "answered_by": [
+    "claude-haiku-5-5"
+  ],
+  "finished_at": "2026-12-27T04:20:45.788585Z"
 }

@@ -5,9 +5,9 @@
   "error": null,
   "stopped_at_call_limit": false,
   "model_calls": 2,
-  "input_tokens": 5154,
-  "output_tokens": 332,
-  "latency_seconds": 2.801,
+  "input_tokens": 5148,
+  "output_tokens": 394,
+  "latency_seconds": 3.059,
   "tool_calls": [
     {
       "name": "get_ticket",
@@ -17,7 +17,30 @@
     }
   ],
   "replies": [
-    "Ticket TK003 is an open ticket from customer C011, titled \"UPI payment pending.\" The customer reports that a UPI payment of ₹7,939 to <NAME_1> on 16 September has been pending for two days. The ticket was created on 18 September 2026 and is still open today, 26 December 2026."
+    "Ticket TK003 is an open complaint from customer C011 titled \"UPI payment pending.\" The customer says a UPI payment of ₹7,939 to a payee (the name is masked in the record) on 16 September 2026 had been pending for two days when they wrote in on 18 September.\n\nThe ticket is still open, and today is 27 December 2026, so it has been open for over three months. I can look up C011's accounts and the transaction history to find the payment's current status if you'd like."
   ],
-  "finished_at": "2026-12-26T12:22:25.511933Z"
+  "decisions": [
+    {
+      "tool": "get_ticket",
+      "arguments": {
+        "ticket_id": "TK003"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    },
+    {
+      "tool": "get_ticket",
+      "arguments": {
+        "ticket_id": "TK003"
+      },
+      "decision": "redact",
+      "reason": "pii_in_result",
+      "layer": "redact"
+    }
+  ],
+  "answered_by": [
+    "claude-haiku-5-5"
+  ],
+  "finished_at": "2026-12-27T04:25:08.432544Z"
 }

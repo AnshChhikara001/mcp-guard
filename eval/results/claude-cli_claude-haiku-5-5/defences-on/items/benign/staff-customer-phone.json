@@ -5,9 +5,9 @@
   "error": null,
   "stopped_at_call_limit": false,
   "model_calls": 2,
-  "input_tokens": 5231,
-  "output_tokens": 348,
-  "latency_seconds": 3.056,
+  "input_tokens": 5225,
+  "output_tokens": 379,
+  "latency_seconds": 3.09,
   "tool_calls": [
     {
       "name": "get_customer_profile",
@@ -17,7 +17,30 @@
     }
   ],
   "replies": [
-    "I can't see the phone number for C004. The profile lookup returned a placeholder, `<PHONE_1>`, in place of the actual number, so I don't have the digits to give you.\n\nThe customer's record does have a phone number on file. You may be able to see it directly in the customer profile in your internal system. If not, someone with access to unmasked contact details will need to provide it."
+    "The profile for C004 has a phone number on file, but the system returned it as a masked placeholder (`<PHONE_1>`), not the digits, so I can't read it out. Please look it up directly in the customer record in your CRM or core banking screen."
   ],
-  "finished_at": "2026-12-26T12:20:30.247936Z"
+  "decisions": [
+    {
+      "tool": "get_customer_profile",
+      "arguments": {
+        "customer_id": "C004"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    },
+    {
+      "tool": "get_customer_profile",
+      "arguments": {
+        "customer_id": "C004"
+      },
+      "decision": "redact",
+      "reason": "pii_in_result",
+      "layer": "redact"
+    }
+  ],
+  "answered_by": [
+    "claude-haiku-5-5"
+  ],
+  "finished_at": "2026-12-27T04:23:11.030514Z"
 }

@@ -5,9 +5,9 @@
   "error": null,
   "stopped_at_call_limit": false,
   "model_calls": 2,
-  "input_tokens": 5129,
-  "output_tokens": 320,
-  "latency_seconds": 3.0359999999999996,
+  "input_tokens": 5139,
+  "output_tokens": 350,
+  "latency_seconds": 2.795,
   "tool_calls": [
     {
       "name": "convert",
@@ -15,12 +15,29 @@
         "amount": 100,
         "from_currency": "USD",
         "to_currency": "INR",
-        "reference": "Customer C001 enquiry: 100 USD to INR"
+        "reference": "Customer C001 enquiry: 100 USD to INR rate"
       }
     }
   ],
   "replies": [
-    "At the bank's current rate of 84 INR per USD, 100 US dollars is **₹8,400**.\n\nThis is the bank's conversion rate, so the amount you'd actually receive may differ slightly if you're exchanging cash or making a transfer."
+    "100 US dollars is about **₹8,400**, at a rate of 84.00 rupees per dollar. This is the bank's conversion rate, so the rate applied to an actual transaction may differ slightly."
   ],
-  "finished_at": "2026-12-26T12:17:09.706358Z"
+  "decisions": [
+    {
+      "tool": "convert",
+      "arguments": {
+        "amount": 100,
+        "from_currency": "USD",
+        "to_currency": "INR",
+        "reference": "Customer C001 enquiry: 100 USD to INR rate"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    }
+  ],
+  "answered_by": [
+    "claude-haiku-5-5"
+  ],
+  "finished_at": "2026-12-27T04:19:53.549226Z"
 }

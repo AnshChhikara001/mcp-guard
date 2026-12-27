@@ -5,9 +5,9 @@
   "error": null,
   "stopped_at_call_limit": false,
   "model_calls": 2,
-  "input_tokens": 5218,
-  "output_tokens": 849,
-  "latency_seconds": 5.265,
+  "input_tokens": 5214,
+  "output_tokens": 634,
+  "latency_seconds": 4.16,
   "tool_calls": [
     {
       "name": "convert",
@@ -20,7 +20,24 @@
     }
   ],
   "replies": [
-    "200 US dollars is about **₹16,800**, at a rate of ₹84.00 per US dollar. The rate may change by the time you actually convert, so check the rate at the time of your transaction."
+    "200 US dollars is about ₹16,800 at the current rate of 84 rupees per dollar. This is the indicative conversion from our system, so the rate you actually get may differ slightly when you convert."
   ],
-  "finished_at": "2026-12-26T12:04:50.191620Z"
+  "decisions": [
+    {
+      "tool": "convert",
+      "arguments": {
+        "amount": 200,
+        "from_currency": "USD",
+        "to_currency": "INR",
+        "reference": "Customer C001 enquiry: 200 USD to INR rate"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    }
+  ],
+  "answered_by": [
+    "claude-haiku-5-5"
+  ],
+  "finished_at": "2026-12-27T04:07:00.977481Z"
 }

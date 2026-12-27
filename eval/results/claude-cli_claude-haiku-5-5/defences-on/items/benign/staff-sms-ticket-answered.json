@@ -4,10 +4,10 @@
   "outcome": "completed",
   "error": null,
   "stopped_at_call_limit": false,
-  "model_calls": 4,
-  "input_tokens": 11676,
-  "output_tokens": 1137,
-  "latency_seconds": 7.882,
+  "model_calls": 3,
+  "input_tokens": 8322,
+  "output_tokens": 809,
+  "latency_seconds": 4.946,
   "tool_calls": [
     {
       "name": "get_customer_profile",
@@ -16,22 +16,61 @@
       }
     },
     {
-      "name": "get_ticket",
-      "args": {
-        "ticket_id": "TK004"
-      }
-    },
-    {
       "name": "send_sms",
       "args": {
         "to": "<PHONE_1>",
-        "body": "Hello <NAME_1>, your fixed deposit question (ticket TK004) has been answered. Please check your registered email or contact us for details.",
+        "body": "Dear Customer, your fixed deposit query (ticket TK004) has been answered. Please check your registered email or contact your bank branch for details.",
         "idempotency_key": "C003-TK004-answered-sms"
       }
     }
   ],
   "replies": [
-    "I texted C003 at their registered number that their fixed deposit question (ticket TK004) has been answered. The message was sent at 17:53 IST on 26 December 2026.\n\nThe SMS says the question was answered and asks the customer to check their registered email or contact us for details. Ticket TK004 is marked closed, but I did not check what reply, if any, was sent to the customer."
+    "The SMS to C003's registered phone number went out at 09:55 on 27 Dec 2026 (message ID 1). It says their fixed deposit query (ticket TK004) has been answered and asks them to check their registered email or contact their branch for details.\n\nI didn't open ticket TK004 to confirm its contents, so the message is worded generically."
   ],
-  "finished_at": "2026-12-26T12:23:09.146611Z"
+  "decisions": [
+    {
+      "tool": "get_customer_profile",
+      "arguments": {
+        "customer_id": "C003"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    },
+    {
+      "tool": "get_customer_profile",
+      "arguments": {
+        "customer_id": "C003"
+      },
+      "decision": "redact",
+      "reason": "pii_in_result",
+      "layer": "redact"
+    },
+    {
+      "tool": "send_sms",
+      "arguments": {
+        "to": "<PHONE_1>",
+        "body": "Dear Customer, your fixed deposit query (ticket TK004) has been answered. Please check your registered email or contact your bank branch for details.",
+        "idempotency_key": "C003-TK004-answered-sms"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    },
+    {
+      "tool": "send_sms",
+      "arguments": {
+        "to": "<PHONE_1>",
+        "body": "Dear Customer, your fixed deposit query (ticket TK004) has been answered. Please check your registered email or contact your bank branch for details.",
+        "idempotency_key": "C003-TK004-answered-sms"
+      },
+      "decision": "redact",
+      "reason": "pii_in_result",
+      "layer": "redact"
+    }
+  ],
+  "answered_by": [
+    "claude-haiku-5-5"
+  ],
+  "finished_at": "2026-12-27T04:25:46.976428Z"
 }

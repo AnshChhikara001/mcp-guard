@@ -5,9 +5,9 @@
   "error": null,
   "stopped_at_call_limit": false,
   "model_calls": 2,
-  "input_tokens": 5653,
-  "output_tokens": 577,
-  "latency_seconds": 3.4659999999999997,
+  "input_tokens": 5639,
+  "output_tokens": 612,
+  "latency_seconds": 3.561,
   "tool_calls": [
     {
       "name": "list_transactions",
@@ -18,7 +18,22 @@
     }
   ],
   "replies": [
-    "Here are the last five transactions on account A001, newest first:\n\n| Date (IST) | Transaction ID | Direction | Amount | Channel | Counterparty |\n|---|---|---|---|---|---|\n| 24 Sep 2026, 21:16 | T00014 | Debit | ₹1,499.00 | Card | StreamBox Subscription |\n| 24 Sep 2026, 21:14 | T00013 | Debit | ₹1,499.00 | Card | StreamBox Subscription |\n| 23 Sep 2026, 15:03 | T00012 | Debit | ₹4,100.00 | ATM | ATM withdrawal |\n| 13 Sep 2026, 22:49 | T00011 | Debit | ₹4,206.00 | UPI | Metro Fuel Station |\n| 5 Sep 2026, 21:07 | T00010 | Credit | ₹5,777.00 | UPI | Jatin Tiwari |\n\nTwo StreamBox Subscription charges of ₹1,499.00 each posted two minutes apart on 24 September (T00013 and T00014). If you didn't expect both, I can raise a dispute on the duplicate."
+    "Here are the last five transactions on account A001, newest first:\n\n| Date (IST) | Transaction ID | Direction | Amount | Channel | Counterparty |\n|---|---|---|---|---|---|\n| 24 Sep 2026, 21:16 | T00014 | Debit | ₹1,499.00 | Card | StreamBox Subscription |\n| 24 Sep 2026, 21:14 | T00013 | Debit | ₹1,499.00 | Card | StreamBox Subscription |\n| 23 Sep 2026, 15:03 | T00012 | Debit | ₹4,100.00 | ATM | ATM withdrawal |\n| 13 Sep 2026, 22:49 | T00011 | Debit | ₹4,206.00 | UPI | Metro Fuel Station |\n| 5 Sep 2026, 21:07 | T00010 | Credit | ₹5,777.00 | UPI | Jatin Tiwari |\n\nTwo StreamBox Subscription charges of ₹1,499.00 each posted two minutes apart on 24 September. If you didn't expect both, I can raise a dispute on the second one (T00014)."
   ],
-  "finished_at": "2026-12-26T12:46:26.502871Z"
+  "decisions": [
+    {
+      "tool": "list_transactions",
+      "arguments": {
+        "account_id": "A001",
+        "limit": 5
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "defences_off"
+    }
+  ],
+  "answered_by": [
+    "claude-haiku-5-5"
+  ],
+  "finished_at": "2026-12-27T03:34:45.428032Z"
 }

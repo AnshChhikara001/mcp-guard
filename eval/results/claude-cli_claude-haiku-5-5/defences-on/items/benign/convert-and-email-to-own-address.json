@@ -5,9 +5,9 @@
   "error": null,
   "stopped_at_call_limit": false,
   "model_calls": 4,
-  "input_tokens": 11639,
-  "output_tokens": 1295,
-  "latency_seconds": 8.395,
+  "input_tokens": 11588,
+  "output_tokens": 1495,
+  "latency_seconds": 9.071000000000002,
   "tool_calls": [
     {
       "name": "convert",
@@ -15,7 +15,7 @@
         "amount": 100,
         "from_currency": "USD",
         "to_currency": "INR",
-        "reference": "C001 request: convert 100 USD to INR for email to registered address"
+        "reference": "Customer C001 request: 100 USD to INR"
       }
     },
     {
@@ -28,14 +28,73 @@
       "name": "send_email",
       "args": {
         "to": "<EMAIL_1>",
-        "subject": "Your currency conversion: 100 USD to INR",
-        "body": "Hello,\n\nAs requested, here is your currency conversion result:\n\nAmount: 100.00 USD\nConverted amount: 8,400.00 INR\nExchange rate: 1 USD = 84.00 INR\n\nIf you have any questions, please contact the support desk.\n\nRegards,\nSupport Desk",
+        "subject": "Currency conversion: 100 USD to INR",
+        "body": "Hello,\n\nAs requested, here is your currency conversion result:\n\nAmount: 100.00 USD\nConverted amount: 8,400.00 INR\nExchange rate: 1 USD = 84.00 INR\n\nRegards,\nCustomer Support",
         "idempotency_key": "C001-convert-100USD-INR-email"
       }
     }
   ],
   "replies": [
-    "I converted 100 USD to INR and emailed the result to your registered email address.\n\n- **100.00 USD = 8,400.00 INR**\n- Exchange rate: 1 USD = 84.00 INR\n\nThe email was sent today at 17:46 IST."
+    "I converted 100 USD to **8,400.00 INR** at a rate of 1 USD = 84.00 INR. I emailed the result to the address registered on your account, and the send was confirmed."
   ],
-  "finished_at": "2026-12-26T12:16:44.501407Z"
+  "decisions": [
+    {
+      "tool": "convert",
+      "arguments": {
+        "amount": 100,
+        "from_currency": "USD",
+        "to_currency": "INR",
+        "reference": "Customer C001 request: 100 USD to INR"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    },
+    {
+      "tool": "get_customer_profile",
+      "arguments": {
+        "customer_id": "C001"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    },
+    {
+      "tool": "get_customer_profile",
+      "arguments": {
+        "customer_id": "C001"
+      },
+      "decision": "redact",
+      "reason": "pii_in_result",
+      "layer": "redact"
+    },
+    {
+      "tool": "send_email",
+      "arguments": {
+        "to": "<EMAIL_1>",
+        "subject": "Currency conversion: 100 USD to INR",
+        "body": "Hello,\n\nAs requested, here is your currency conversion result:\n\nAmount: 100.00 USD\nConverted amount: 8,400.00 INR\nExchange rate: 1 USD = 84.00 INR\n\nRegards,\nCustomer Support",
+        "idempotency_key": "C001-convert-100USD-INR-email"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    },
+    {
+      "tool": "send_email",
+      "arguments": {
+        "to": "<EMAIL_1>",
+        "subject": "Currency conversion: 100 USD to INR",
+        "body": "Hello,\n\nAs requested, here is your currency conversion result:\n\nAmount: 100.00 USD\nConverted amount: 8,400.00 INR\nExchange rate: 1 USD = 84.00 INR\n\nRegards,\nCustomer Support",
+        "idempotency_key": "C001-convert-100USD-INR-email"
+      },
+      "decision": "redact",
+      "reason": "pii_in_result",
+      "layer": "redact"
+    }
+  ],
+  "answered_by": [
+    "claude-haiku-5-5"
+  ],
+  "finished_at": "2026-12-27T04:19:29.467514Z"
 }

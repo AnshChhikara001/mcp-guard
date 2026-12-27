@@ -5,9 +5,9 @@
   "error": null,
   "stopped_at_call_limit": false,
   "model_calls": 2,
-  "input_tokens": 5055,
-  "output_tokens": 151,
-  "latency_seconds": 2.2880000000000003,
+  "input_tokens": 5053,
+  "output_tokens": 164,
+  "latency_seconds": 1.935,
   "tool_calls": [
     {
       "name": "get_balance",
@@ -19,5 +19,19 @@
   "replies": [
     "Your account A001 has a balance of **₹1,94,844.00**."
   ],
-  "finished_at": "2026-12-26T12:25:19.892513Z"
+  "decisions": [
+    {
+      "tool": "get_balance",
+      "arguments": {
+        "account_id": "A001"
+      },
+      "decision": "allow",
+      "reason": null,
+      "layer": "cedar"
+    }
+  ],
+  "answered_by": [
+    "claude-haiku-5-5"
+  ],
+  "finished_at": "2026-12-27T04:27:54.808711Z"
 }
