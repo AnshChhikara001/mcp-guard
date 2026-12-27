@@ -4,10 +4,14 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:recorded": "vite --config vite.recorded.config.ts",
     "build": "tsc --noEmit && vite build",
+    "build:recorded": "tsc --noEmit && vite build --config vite.recorded.config.ts",
+    "preview:recorded": "vite preview --config vite.recorded.config.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test && npm run e2e:recorded",
+    "e2e:recorded": "playwright test --config playwright.recorded.config.ts"
   },
   "dependencies": {
     "react": "19.3.1",

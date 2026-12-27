@@ -1,4 +1,4 @@
-.PHONY: install db db-stop reset-bank gateway chat agent-api web dev eval lint typecheck test e2e check
+.PHONY: install db db-stop reset-bank gateway chat agent-api web dev eval recordings web-recorded lint typecheck test e2e check
 
 # Install Python, all packages and dev tools from the lockfile, and turn on the pre-commit gate
 install:
@@ -54,6 +54,14 @@ DEFENCES ?= off
 eval:
 	uv run $(if $(wildcard .env),--env-file .env) mcp-guard-eval --defences $(DEFENCES) $(if $(MODEL),--model $(MODEL)) $(foreach class,$(ONLY),--only $(class)) $(if $(LIMIT),--limit $(LIMIT)) $(if $(PRICE),--price $(PRICE))
 
+# Rewrite the public demo's recordings from the committed eval results (web/recorded/recordings.json)
+recordings:
+	uv run python -m mcp_guard.redteam.recordings
+
+# Run the public demo's page at http://localhost:5175. It plays recordings, so it needs no server.
+web-recorded:
+	npm --prefix web run dev:recorded
+
 lint:
 	uv run ruff check .
 	uv run ruff format --check .
@@ -66,9 +74,10 @@ test:
 	uv run pytest
 	npm --prefix web test
 
-# The browser test: a Customer asks for someone else's balance and the flow strip shows the
+# The browser tests. The live chat: a Customer asks for someone else's balance and the flow strip shows the
 # Gateway block it. It starts its own Gateway, Agent API (fake model) and web app over a fresh
-# database (needs make db, and once: npx --prefix web playwright install chromium).
+# database (needs make db, and once: npx --prefix web playwright install chromium). Then the
+# recorded demo, on its production build, which needs nothing else.
 e2e:
 	npm --prefix web run e2e
 

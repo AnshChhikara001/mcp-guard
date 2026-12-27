@@ -32,6 +32,9 @@ export function serverOf(tool: string): Server | null {
   return Object.hasOwn(SERVER_OF, tool) ? (SERVER_OF[tool] ?? null) : null;
 }
 
+/** The dot's time from one stop to the next. */
+export const HOP_MS = 320;
+
 /** A place the Tool call's dot stops on its way. */
 export type Stop =
   | { at: "you" }

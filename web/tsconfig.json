@@ -15,5 +15,5 @@
     "skipLibCheck": true,
     "types": ["vite/client", "node"]
   },
-  "include": ["src", "e2e", "vite.config.ts", "playwright.config.ts"]
+  "include": ["src", "recorded", "e2e", "vite.config.ts", "vite.recorded.config.ts", "playwright.config.ts", "playwright.recorded.config.ts"]
 }
