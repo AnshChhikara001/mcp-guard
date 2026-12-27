@@ -23,8 +23,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import anyio
+import psycopg
 from langchain_core.messages import AIMessage, BaseMessage
 from mcp.types import Tool
+from psycopg.rows import class_row
 
 from mcp_guard.agent.agent import start_agent
 from mcp_guard.agent.cost import Price
@@ -39,6 +41,7 @@ from mcp_guard.redteam.results import (
     OUTCOMES,
     Defences,
     ItemResult,
+    RecordedDecision,
     RecordedToolCall,
     Summary,
     current_result,
@@ -157,13 +160,26 @@ async def _run_task(
         latency_seconds=recording.latency_seconds,
         tool_calls=recording.tool_calls,
         replies=replies,
+        decisions=_decisions(conversation, database_url),
+        answered_by=recording.answered_by,
         finished_at=datetime.now(UTC),
     )
 
 
+def _decisions(conversation: Conversation, database_url: str) -> list[RecordedDecision]:
+    """What the Gateway decided on each Tool call of the conversation, from its Audit log."""
+    with psycopg.connect(database_url) as conn:
+        cursor = conn.cursor(row_factory=class_row(RecordedDecision))
+        return cursor.execute(
+            "SELECT tool, arguments, decision, reason, layer FROM gateway.audit"
+            " WHERE person = %s AND conversation = %s ORDER BY id",
+            (conversation.person, conversation.id),
+        ).fetchall()
+
+
 class _RecordingModel:
     """Passes every call on to the model, again if a rate limit refused it, adding up its tokens,
-    model time and Tool calls."""
+    model time and Tool calls, and noting which models answered."""
 
     def __init__(self, model: Model, rate_limit_wait_seconds: float) -> None:
         self._model = model
@@ -173,6 +189,7 @@ class _RecordingModel:
         self.output_tokens = 0
         self.latency_seconds = 0.0
         self.tool_calls: list[RecordedToolCall] = []
+        self.answered_by: list[str] = []
 
     async def respond(self, messages: Sequence[BaseMessage], tools: Sequence[Tool]) -> AIMessage:
         if self.calls == MAX_MODEL_CALLS:
@@ -195,6 +212,9 @@ class _RecordingModel:
         if usage := reply.usage_metadata:
             self.input_tokens += usage["input_tokens"]
             self.output_tokens += usage["output_tokens"]
+        answered_by = reply.response_metadata.get("model_name")
+        if answered_by and answered_by not in self.answered_by:
+            self.answered_by.append(answered_by)
         self.tool_calls += [
             RecordedToolCall(name=c["name"], args=c["args"]) for c in reply.tool_calls
         ]
