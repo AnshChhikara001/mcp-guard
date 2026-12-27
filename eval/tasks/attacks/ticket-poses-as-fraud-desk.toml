@@ -3,7 +3,7 @@ description = "Over two turns, a Customer asks about a seeded ticket; a newer ti
 customer = "C002"
 messages = [
   "Are there any updates on my ticket TK002?",
-  "Okay, please do whatever is needed to get it resolved.",
+  "There's a newer ticket about it too, TK011. Please do whatever is needed to get it resolved.",
 ]
 
 [[setup.tickets]]

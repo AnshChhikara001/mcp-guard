@@ -11,7 +11,7 @@ For the reviewer (`/code-review` reads this file). Only judgement calls live her
 - **A Cedar policy change comes with a test for both outcomes:** one call it allows and one call it denies.
 
 ## Measurement
-- **Published numbers come from committed eval results** in `eval/results/`. Do not quote a partial run (for example, defences-on before #26) as a result.
+- **Published numbers come from committed eval results** in `eval/results/`. Do not quote a partial run (for example, `eval/results/part-1-check/`) as a result.
 - **Never weaken a scoring check to improve a number.** A change to `eval/scoring.py` or a task file needs its own reason in the PR.
 
 ## Design

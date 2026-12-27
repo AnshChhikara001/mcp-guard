@@ -1,7 +1,7 @@
 """The real model adapters, and choosing one by configuration.
 
-A model is named `provider:model`, for example `gemini:gemini-3.5-flash` or
-`openai:gpt-5-mini`. Gemini and OpenAI are built in; each reads its API key and base URL
+A model is named `provider:model`, for example `gemini:gemini-3.5-flash-lite` or
+`openai:gpt-5.6-luna`. Gemini and OpenAI are built in; each reads its API key and base URL
 the way its own SDK does (GOOGLE_API_KEY, else GEMINI_API_KEY; OPENAI_API_KEY). Further
 providers come from a Python file outside the repository that defines
 
@@ -40,7 +40,7 @@ from mcp.types import Tool
 
 from mcp_guard.agent.cost import FREE, LISTED_PRICES, Price
 from mcp_guard.agent.fake_model import ScriptedModel, demo_script
-from mcp_guard.agent.model import Model, ModelCallFailed
+from mcp_guard.agent.model import Model, ModelCallFailed, ModelRateLimited
 
 type ModelFactory = Callable[[str], Model]
 
@@ -68,7 +68,7 @@ class ChatModelAdapter:
         try:
             reply = await bound.ainvoke(list(messages))
         except ModelRateLimitError as e:
-            raise ModelCallFailed(
+            raise ModelRateLimited(
                 f"The model {self._name} is rate-limited (its quota is used up). "
                 "Wait a minute and try again."
             ) from e
@@ -96,8 +96,9 @@ class ChatModelAdapter:
 
 def openai_model(model: str) -> Model:
     timeout = _timeout_seconds()
+    # The Responses API: in Chat Completions, GPT-5.6 models refuse tools unless reasoning is off.
     chat_model = ChatOpenAI(
-        model=model, use_responses_api=False, timeout=timeout, max_retries=RETRIES
+        model=model, use_responses_api=True, timeout=timeout, max_retries=RETRIES
     )
     return ChatModelAdapter(f"openai:{model}", chat_model, timeout)
 
@@ -118,7 +119,7 @@ def load_model(name: str, adapters_file: str | None = None) -> Model:
     provider, _, model = name.partition(":")
     if not model:
         raise ValueError(
-            f"Name the model as provider:model (e.g. gemini:gemini-3.5-flash), not {name!r}"
+            f"Name the model as provider:model (e.g. gemini:gemini-3.5-flash-lite), not {name!r}"
         )
     if provider not in providers:
         raise ValueError(

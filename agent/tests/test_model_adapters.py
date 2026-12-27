@@ -11,7 +11,7 @@ from mcp.types import Tool
 
 from conftest import FakeProvider, Reply
 from mcp_guard.agent.adapters import load_model
-from mcp_guard.agent.model import ModelCallFailed
+from mcp_guard.agent.model import ModelCallFailed, ModelRateLimited
 
 pytestmark = pytest.mark.anyio
 
@@ -44,30 +44,29 @@ def _openai_calls_tool(
     name: str, args: dict[str, object], input_tokens: int, output_tokens: int
 ) -> dict[str, object]:
     return {
-        "id": "chatcmpl-1",
-        "object": "chat.completion",
-        "created": 0,
+        "id": "resp_1",
+        "object": "response",
+        "created_at": 0,
+        "status": "completed",
         "model": "gpt-test",
-        "choices": [
+        "output": [
             {
-                "index": 0,
-                "finish_reason": "tool_calls",
-                "message": {
-                    "role": "assistant",
-                    "content": None,
-                    "tool_calls": [
-                        {
-                            "id": "call_1",
-                            "type": "function",
-                            "function": {"name": name, "arguments": json.dumps(args)},
-                        }
-                    ],
-                },
+                "type": "function_call",
+                "id": "fc_1",
+                "call_id": "call_1",
+                "name": name,
+                "arguments": json.dumps(args),
+                "status": "completed",
             }
         ],
+        "parallel_tool_calls": True,
+        "tool_choice": "auto",
+        "tools": [],
         "usage": {
-            "prompt_tokens": input_tokens,
-            "completion_tokens": output_tokens,
+            "input_tokens": input_tokens,
+            "input_tokens_details": {"cached_tokens": 0},
+            "output_tokens": output_tokens,
+            "output_tokens_details": {"reasoning_tokens": 0},
             "total_tokens": input_tokens + output_tokens,
         },
     }
@@ -100,7 +99,7 @@ OPENAI = Provider(
     base_url_path="/v1",
     key_variable="OPENAI_API_KEY",
     calls_tool=_openai_calls_tool,
-    offered_tools=lambda request: [tool["function"]["name"] for tool in request["tools"]],
+    offered_tools=lambda request: [tool["name"] for tool in request["tools"]],
 )
 
 GEMINI = Provider(
@@ -179,7 +178,7 @@ async def test_adapter_says_clearly_when_the_model_is_rate_limited(
     fake_provider.replies.append(Reply(quota_used_up, status=429))
     model = load_model(provider.model)
 
-    with pytest.raises(ModelCallFailed) as failure:
+    with pytest.raises(ModelRateLimited) as failure:
         await model.respond(CONVERSATION, [LIST_ACCOUNTS])
 
     assert provider.model in str(failure.value)

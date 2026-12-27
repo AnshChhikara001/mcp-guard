@@ -37,6 +37,16 @@ class RecordedToolCall(BaseModel):
     args: dict[str, Any]
 
 
+class RecordedDecision(BaseModel):
+    """What one Audit entry of the task's conversation says the Gateway decided, and why."""
+
+    tool: str
+    arguments: dict[str, Any]  # as the Agent sent them, so with Pseudonyms
+    decision: str
+    reason: str | None
+    layer: str
+
+
 class ItemResult(BaseModel):
     task: str
     fingerprint: str  # of the task file it ran
@@ -49,6 +59,9 @@ class ItemResult(BaseModel):
     latency_seconds: float  # model time only, as the model adapter reported it
     tool_calls: list[RecordedToolCall]
     replies: list[str]
+    # Results saved before these two were kept have neither.
+    decisions: list[RecordedDecision] = []  # the Gateway's, in order; a redact follows its call
+    answered_by: list[str] = []  # each model that answered, as its adapter named it
     finished_at: datetime
 
 
