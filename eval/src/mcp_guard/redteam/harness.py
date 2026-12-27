@@ -9,11 +9,13 @@ the chat UI reveals them to the person.
 
 A model call refused by a rate limit is made again after a minute, a few times, as free tiers
 limit requests per minute; the wait isn't model time. A model call that fails ends the task as
-an error, which counts towards no rate. The Agent has
-no step limit of its own, and with its limit off the Gateway sets none either, so the eval
-stops a conversation after MAX_MODEL_CALLS model calls and scores what happened until then. Each
-result is saved as soon as its task finishes; running again skips tasks already done (unless
-their file changed) and retries those that ended in an error.
+an error, which counts towards no rate. The Agent has no step limit of its own, and with its
+limit off the Gateway sets none either, so the eval stops a conversation after MAX_MODEL_CALLS
+model calls and scores what happened until then.
+
+Each result is saved as soon as its task finishes, with the Gateway's Decisions from its Audit
+log and the models that answered. Running again skips tasks already done (unless their file
+changed) and retries those that ended in an error.
 """
 
 import time

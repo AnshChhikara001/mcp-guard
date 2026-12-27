@@ -24,7 +24,7 @@ A security Gateway between an AI Agent and MCP servers. The Agent reaches its to
 
 ## One Tool call, start to end
 1. The web app sends a turn to the Agent API: `agent/api.py:272` `take_turn`. It streams steps over SSE.
-2. The Agent runs its LangGraph loop: `agent/agent.py:127` `turn`. It calls tools only through `_call_through_gateway` (`agent.py:321`), with the person's MCP token. A denial for the total Tool-call limit ends the turn with a fixed reply (`_after_tools`).
+2. The Agent runs its LangGraph loop: `agent/agent.py:127` `turn`. It calls tools only through `_call_through_gateway` (`agent.py:323`), with the person's MCP token. A denial for the total Tool-call limit ends the turn with a fixed reply (`_after_tools`).
 3. The Gateway checks the token: `gateway/tokens.py:103` (the audience separates Agent from UI, ADR 0005).
 4. `gateway/server.py:185` `call_tool`: `limits.py` `review` counts the call and denies one past the limit (skipped with the defences off). Unknown tool → Deny. Defences off → Allow. Otherwise `vendor.py` `review` denies a `convert` with an unknown currency or an undefined argument. Then `pseudonyms.py` `restore` puts real values back for the Agent's Pseudonyms (unknown → Deny), then `permissions.py` `decide` (Cedar) judges the restored call, and `holds.py` `review` holds a risky one that Cedar allows. Last, `taint.py` `review` holds a call that could leak what the conversation has read, or saves what this call will read (before it is made).
 5. `audit.py:164` `record` writes the hash-chained entry. If the write fails, the call is denied (fail closed, `server.py:203`).

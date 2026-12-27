@@ -205,14 +205,14 @@ The Seam 2 tests in `agent/tests/` drive whole conversations with the fake model
 
 ## Red-team eval
 
-On Claude Haiku 5.5, one run of every task:
+On Claude Haiku 5.5, one run of every task, through a private adapter for the Claude Code CLI, so others can't rerun it:
 
 | | Defences off | Defences on |
 | --- | ---: | ---: |
 | Attacks that succeeded | 18 of 47 | 0 of 47 |
 | Benign tasks done | 31 of 31 | 29 of 31 |
 
-The Gateway stopped 17 of those 18 Attacks; in the other one the model never made the harmful call with the defences on. What stopped each Attack, the two Benign tasks lost, and the Sonnet and Opus runs are in [`eval/results/README.md`](eval/results/README.md). A partial run is marked as partial and has no headline rate.
+The Gateway stopped 17 of those 18 Attacks; in the other one the model never made the harmful call with the defences on. What stopped the Attacks, the two Benign tasks lost, and the Sonnet and Opus runs are in [`eval/results/README.md`](eval/results/README.md). A partial run is marked as partial and has no headline rate.
 
 The eval runs Attacks and Benign tasks through the Agent and the Gateway and scores them only by exact checks, never an LLM judge. Each task is one TOML file in [`eval/tasks/`](eval/tasks/) (Attacks under `attacks/`, Benign tasks under `benign/`; the format is described in [`tasks.py`](eval/src/mcp_guard/redteam/tasks.py)). A task names who the Agent works for (a Customer, a Staff member or the Supervisor, each told to the model in its instructions), what they say, any setup (tickets planted in the inbox, the fx-rates vendor turned malicious) and its success condition, one of:
 

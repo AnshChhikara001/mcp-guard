@@ -38,7 +38,7 @@ class RecordedToolCall(BaseModel):
 
 
 class RecordedDecision(BaseModel):
-    """One Audit entry of the task's conversation, without its place in the chain."""
+    """What one Audit entry of the task's conversation says the Gateway decided, and why."""
 
     tool: str
     arguments: dict[str, Any]  # as the Agent sent them, so with Pseudonyms

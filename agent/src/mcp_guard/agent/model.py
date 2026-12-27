@@ -18,8 +18,10 @@ class Model(Protocol):
         `messages` is the whole conversation so far, starting with the system message.
         `tools` are the tools the Gateway offers, as MCP defines them.
         The message's `usage_metadata` holds the input and output tokens the call used, and
-        `response_metadata["latency_seconds"]` how long the model took to answer.
-        Raises ModelCallFailed when the model can't answer (a timeout, a rate limit).
+        `response_metadata["latency_seconds"]` how long the model took to answer, and
+        `response_metadata["model_name"]` which model answered.
+        Raises ModelCallFailed when the model can't answer (a timeout, say), and its subclass
+        ModelRateLimited when a rate limit refused the call: the eval makes only that one again.
         """
         ...
 
