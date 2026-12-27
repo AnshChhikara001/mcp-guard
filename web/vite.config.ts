@@ -21,5 +21,5 @@ export default defineConfig({
       "/agent": backend(Number(process.env.AGENT_API_PORT ?? 8001), "/agent"),
     },
   },
-  test: { environment: "node", include: ["src/**/*.test.ts"] },
+  test: { environment: "node", include: ["src/**/*.test.ts", "recorded/**/*.test.ts"] },
 });

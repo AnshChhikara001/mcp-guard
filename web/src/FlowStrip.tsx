@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Layer } from "./api";
-import { type CheckState, checkName, SERVERS, type Server, type Stop, type Strip, storyOf } from "./flow";
+import { type CheckState, checkName, HOP_MS, SERVERS, type Server, type Stop, type Story, type Strip, storyOf } from "./flow";
 
 /* Geometry, from the agreed prototype: a 1000 × 200 drawing that scales with the panel. */
 const YOU = 70;
@@ -9,7 +9,6 @@ const GATE_LEFT = 300;
 const GATE_RIGHT = 780;
 const SERVER_DOT = 872;
 const RAIL = 96; // the line You → Agent → Gateway runs along
-const HOP_MS = 320; // the dot's time from one stop to the next
 
 const checkX = (index: number, count: number) => GATE_LEFT + ((GATE_RIGHT - GATE_LEFT) * (index + 0.5)) / count;
 const serverY = (server: Server) => 26 + SERVERS.indexOf(server) * 29;
@@ -104,17 +103,26 @@ type Props = {
   opened: boolean; // showing a Tool call opened in the chat, not the live one
   onReplay: () => void;
   onBackToLive: () => void;
+  // The recorded demo (web/recorded) plays saved runs on this strip, in its own words:
+  tell?: (arrived: boolean) => Story; // the words under the drawing, once the dot arrived or before
+  backLabel?: string;
+  extra?: ReactNode; // sits under the sentence
+  drawingWidth?: string; // the drawing's least width
 };
 
 /** You → Agent → the Gateway's checks → the bank servers, with the Tool call's dot travelling along. */
-export function FlowStrip({ strip, layers, replayKey, you, opened, onReplay, onBackToLive }: Props) {
+export function FlowStrip(props: Props) {
+  const { strip, layers, replayKey, you, opened, onReplay, onBackToLive, tell, extra } = props;
+  const { backLabel = "Back to live", drawingWidth = "min-w-[620px]" } = props;
   const route = strip.route;
   const at = useProgress(replayKey, route.length);
   const points = route.map((s) => pointOf(s, layers.length));
   const arrived = route.length > 0 && at >= route.length - 1;
   const decided = strip.status === "decided" && arrived ? strip : null;
   // Until the dot gets there, the sentence says the Gateway is still checking.
-  const story = storyOf(strip.status === "decided" && !arrived ? { ...strip, status: "checking" } : strip, layers);
+  const story = tell
+    ? tell(arrived)
+    : storyOf(strip.status === "decided" && !arrived ? { ...strip, status: "checking" } : strip, layers);
   const stoppedBy = decided ? (checkName(layers, decided.step.decision?.layer) ?? "the Gateway") : "";
   const color = decided ? TONE_COLOR[story.tone] : TONE_COLOR.transit;
   const dot = points.length ? dotAt(points, at) : null;
@@ -124,6 +132,14 @@ export function FlowStrip({ strip, layers, replayKey, you, opened, onReplay, onB
   const end = decided ? decided.end : null;
   const thinking = strip.status === "asking" && arrived;
 
+  // On a panel narrower than the drawing (a phone), keep the moving dot in the middle.
+  const frame = useRef<HTMLDivElement>(null);
+  const dotX = dot ? dot[0] : null;
+  useEffect(() => {
+    const el = frame.current;
+    if (el && dotX !== null) el.scrollLeft = (dotX / 1000) * el.scrollWidth - el.clientWidth / 2;
+  }, [dotX]);
+
   return (
     <section
       aria-label="The Tool call's trip through the Gateway"
@@ -131,12 +147,12 @@ export function FlowStrip({ strip, layers, replayKey, you, opened, onReplay, onB
     >
       {/* The sentence sits beside the drawing only when the panel is wide enough for both at full size. */}
       <div className="grid grid-cols-1 items-center gap-x-7 gap-y-2 px-6 pt-3.5 pb-4 max-sm:px-4 @min-[1100px]:grid-cols-[minmax(0,1fr)_300px]">
-        <div className="min-w-0 overflow-x-auto">
+        <div ref={frame} className="min-w-0 overflow-x-auto">
           <svg
             viewBox="0 0 1000 200"
             role="img"
             aria-label="The Tool call travelling from you, through the Agent and the Gateway's checks, to a bank server"
-            className="block h-auto max-h-[230px] w-full min-w-[620px]"
+            className={`block h-auto max-h-[230px] w-full ${drawingWidth}`}
           >
             {/* rails */}
             <line x1={YOU} y1={RAIL} x2={GATE_RIGHT + 30} y2={RAIL} stroke="var(--color-grid)" strokeWidth="4" strokeLinecap="round" />
@@ -240,9 +256,11 @@ export function FlowStrip({ strip, layers, replayKey, you, opened, onReplay, onB
           </svg>
         </div>
 
-        <div aria-live="polite">
+        {/* With its own words the strip is one of two: that page announces the results instead. */}
+        <div aria-live={tell ? "off" : "polite"}>
           <span className={`inline-block text-xl font-bold tracking-[-0.02em] ${TONE_INK[story.tone]}`}>{story.head}</span>
           <p className="m-0 mt-1.5 mb-2.5 max-w-[60ch] text-md text-pretty text-ink">{story.text}</p>
+          {extra}
           <div className="flex gap-2">
             <button
               type="button"
@@ -261,7 +279,7 @@ export function FlowStrip({ strip, layers, replayKey, you, opened, onReplay, onB
                 onClick={onBackToLive}
                 className="inline-flex items-center rounded-md border border-grid-strong bg-sheet px-2.75 py-1.25 text-ui font-semibold text-ink-2 hover:border-ink-3 hover:text-ink"
               >
-                Back to live
+                {backLabel}
               </button>
             ) : null}
           </div>

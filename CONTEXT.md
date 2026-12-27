@@ -10,6 +10,7 @@ A security Gateway between an AI Agent and MCP servers. The Agent reaches its to
 - `make dev`: Gateway :8000/mcp + Agent API :8001 + web app :5173. Without `MODEL`, a scripted fake model runs.
 - `make chat PERSON=C001|S003|S004`: chat in the terminal, as a Customer, Staff member or Supervisor.
 - `make eval DEFENCES=off|on [MODEL=…] [ONLY=…] [LIMIT=n]`: resumes where it stopped.
+- `make web-recorded`: the public demo's page on :5175, with no server.
 - `make check` = lint + typecheck + test + e2e. CI runs the same. Run it before a ticket is done.
 
 ## Layout (uv workspace, package `mcp_guard.*`)
@@ -21,6 +22,7 @@ A security Gateway between an AI Agent and MCP servers. The Agent reaches its to
 | `fake_servers/` | 6 seeded bank MCP servers | `bank.py` (fixed seed), `canaries.py`, `scenarios.py` (plant Attacks), `outbound.py` |
 | `eval/` | Red-team eval | `harness.py`, `scoring.py` (exact checks on the bank), `tasks/attacks` (47), `tasks/benign` (31), `results/` (committed) |
 | `web/` | Vite + React chat, role switcher, flow strip | `App.tsx`, `FlowStrip.tsx`, `sse.ts`, `flow.ts`; e2e in `web/e2e/` |
+| `web/recorded/` | The public demo (#31, ADR 0008): a separate static build that plays saved runs | `recordings.json` (made by `make recordings` from `redteam/recordings.py`), `replay.ts` (what shows when), `words.ts` (the page's sentences per card), `Lane.tsx` (one side); e2e in `web/recorded/e2e/` |
 
 ## One Tool call, start to end
 1. The web app sends a turn to the Agent API: `agent/api.py:272` `take_turn`. It streams steps over SSE.
@@ -40,7 +42,7 @@ A security Gateway between an AI Agent and MCP servers. The Agent reaches its to
 - Holds (#18) done: `GET /holds`, `POST /holds/{reference}/approve|reject|reveal` (Supervisor UI token). Approving makes the call (#19, ADR 0003): `approvals.py` `approve` takes the Hold's lock, checks age and Cedar again, claims it with its Audit entry, calls the server with the reference as idempotency key and keeps the `outcome`. The Agent reads outcomes from the MCP resource `mcp-guard://holds` before each model call (`agent.py` `_about_holds`). The Supervisor screen is #30.
 - Taint (#21, ADR 0007) done: `gateway.taint` keeps, per Person and conversation, whether it is tainted and whose data it read. `GATEWAY_TAINT=off` switches Taint alone; the eval always sets it, on by default.
 - Tool-call limit (#23) done: `gateway.tool_calls` counts, per Person and conversation, all calls (tool `''`) and those to `convert`, `send_sms` and `send_email`. `GATEWAY_TOOL_CALL_LIMIT=off` switches it alone; the eval always sets it, on by default. A test that makes many calls names a conversation: unnamed ones share a count per Person.
-- Public demo: a static site on Vercel that plays recorded runs, with no live model (ADR 0008).
+- Public demo (#31): the page is built (`web/recorded/`), not yet on Vercel (#35). `FlowStrip` and `ToolCallStep` are shared with the live chat; `tell` and `say` give them this page's words. A new eval run needs `make recordings`, and new words in `words.ts` if a card's run changed.
 - Eval results (#26): `eval/results/README.md` has Haiku, Sonnet and Opus with the defences off and on, and what stopped each group of Attacks. Quote Haiku only: the other two were not checked for a model switch. Each new result also saves the Gateway's `decisions` and the model that answered. `eval/results/part-1-check/` is a small check of the models, not a result to quote. Resume reuses saved results: the fingerprint covers only the task file, not the Gateway code, so delete a run folder after changing the Gateway.
 
 ## Gotchas
