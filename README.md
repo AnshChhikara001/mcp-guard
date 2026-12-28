@@ -4,6 +4,8 @@
 
 A security gateway for AI agents that use MCP tools, with a red-team eval that measures how many attacks it stops.
 
+**[Watch the recorded demo](https://mcp-guard-topaz.vercel.app)**: saved runs of Attacks on the Agent, with the Gateway's defences off and on. It plays recordings, so no live model or server runs behind it.
+
 Work in progress. Design decisions are in [`docs/adr/`](docs/adr/) and the project vocabulary in [`GLOSSARY.md`](GLOSSARY.md).
 
 ## Layout
@@ -14,7 +16,7 @@ Work in progress. Design decisions are in [`docs/adr/`](docs/adr/) and the proje
 | `agent/` | `mcp_guard.agent` | The demo Agent |
 | `fake_servers/` | `mcp_guard.fake_servers` | The six fake bank MCP servers |
 | `eval/` | `mcp_guard.redteam` | The Red-team eval |
-| `web/` | (npm) | The web app: chat with the Agent and watch the Gateway decide |
+| `web/` | (npm) | The web app: chat with the Agent and watch the Gateway decide. `web/recorded/` is the recorded demo |
 
 ## Development
 
