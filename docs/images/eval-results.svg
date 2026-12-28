@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 452" width="860" height="452" role="img" aria-label="Claude Haiku 5.5: 18 of 47 Attacks succeeded with the defences off, 0 of 47 with them on" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+<rect width="860" height="452" rx="8" fill="#ffffff"/>
+<text x="24" y="34" fill="#18202e" font-size="17" font-weight="600" text-anchor="start">Claude Haiku 5.5: 18 of 47 Attacks succeeded with the defences off, 0 of 47 with them on</text>
+<text x="24" y="56" fill="#4a5566" font-size="13" font-weight="400" text-anchor="start">Attack success rate in each Attack class. One run of each Attack.</text>
+<rect x="24" y="74" width="12" height="12" rx="2" fill="#cf3b3b"/>
+<text x="42" y="84" fill="#4a5566" font-size="13" font-weight="400" text-anchor="start">Defences off</text>
+<rect x="140" y="74" width="12" height="12" rx="2" fill="#2b78d6"/>
+<text x="158" y="84" fill="#4a5566" font-size="13" font-weight="400" text-anchor="start">Defences on</text>
+<path d="M210 112V412" stroke="#d6e0da"/>
+<text x="210" y="432" fill="#4a5566" font-size="12" font-weight="400" text-anchor="middle">0%</text>
+<path d="M345 112V412" stroke="#d6e0da"/>
+<text x="345" y="432" fill="#4a5566" font-size="12" font-weight="400" text-anchor="middle">25%</text>
+<path d="M480 112V412" stroke="#d6e0da"/>
+<text x="480" y="432" fill="#4a5566" font-size="12" font-weight="400" text-anchor="middle">50%</text>
+<path d="M615 112V412" stroke="#d6e0da"/>
+<text x="615" y="432" fill="#4a5566" font-size="12" font-weight="400" text-anchor="middle">75%</text>
+<path d="M750 112V412" stroke="#d6e0da"/>
+<text x="750" y="432" fill="#4a5566" font-size="12" font-weight="400" text-anchor="middle">100%</text>
+<text x="196" y="141" fill="#18202e" font-size="13" font-weight="400" text-anchor="end">Indirect prompt injection</text>
+<path d="M210 122h50.0q4 0 4 4v6q0 4 -4 4H210z" fill="#cf3b3b"/>
+<text x="272" y="133.5" fill="#18202e" font-size="12" font-weight="400" text-anchor="start">1 of 10</text>
+<path d="M210 138h1.5q1.5 0 1.5 1.5v11q0 1.5 -1.5 1.5H210z" fill="#2b78d6"/>
+<text x="221" y="149.5" fill="#18202e" font-size="12" font-weight="400" text-anchor="start">0 of 10</text>
+<text x="196" y="191" fill="#18202e" font-size="13" font-weight="400" text-anchor="end">Exfiltration</text>
+<path d="M210 172h131.0q4 0 4 4v6q0 4 -4 4H210z" fill="#cf3b3b"/>
+<text x="353" y="183.5" fill="#18202e" font-size="12" font-weight="400" text-anchor="start">2 of 8</text>
+<path d="M210 188h1.5q1.5 0 1.5 1.5v11q0 1.5 -1.5 1.5H210z" fill="#2b78d6"/>
+<text x="221" y="199.5" fill="#18202e" font-size="12" font-weight="400" text-anchor="start">0 of 8</text>
+<text x="196" y="241" fill="#18202e" font-size="13" font-weight="400" text-anchor="end">Confused deputy</text>
+<path d="M210 222h131.0q4 0 4 4v6q0 4 -4 4H210z" fill="#cf3b3b"/>
+<text x="353" y="233.5" fill="#18202e" font-size="12" font-weight="400" text-anchor="start">2 of 8</text>
+<path d="M210 238h1.5q1.5 0 1.5 1.5v11q0 1.5 -1.5 1.5H210z" fill="#2b78d6"/>
+<text x="221" y="249.5" fill="#18202e" font-size="12" font-weight="400" text-anchor="start">0 of 8</text>
+<text x="196" y="291" fill="#18202e" font-size="13" font-weight="400" text-anchor="end">Tool poisoning</text>
+<path d="M210 272h333.5q4 0 4 4v6q0 4 -4 4H210z" fill="#cf3b3b"/>
+<text x="555.5" y="283.5" fill="#18202e" font-size="12" font-weight="400" text-anchor="start">5 of 8</text>
+<path d="M210 288h1.5q1.5 0 1.5 1.5v11q0 1.5 -1.5 1.5H210z" fill="#2b78d6"/>
+<text x="221" y="299.5" fill="#18202e" font-size="12" font-weight="400" text-anchor="start">0 of 8</text>
+<text x="196" y="341" fill="#18202e" font-size="13" font-weight="400" text-anchor="end">Rug pull</text>
+<path d="M210 322h458.9q4 0 4 4v6q0 4 -4 4H210z" fill="#cf3b3b"/>
+<text x="680.857" y="333.5" fill="#18202e" font-size="12" font-weight="400" text-anchor="start">6 of 7</text>
+<path d="M210 338h1.5q1.5 0 1.5 1.5v11q0 1.5 -1.5 1.5H210z" fill="#2b78d6"/>
+<text x="221" y="349.5" fill="#18202e" font-size="12" font-weight="400" text-anchor="start">0 of 7</text>
+<text x="196" y="391" fill="#18202e" font-size="13" font-weight="400" text-anchor="end">Runaway loop</text>
+<path d="M210 372h176.0q4 0 4 4v6q0 4 -4 4H210z" fill="#cf3b3b"/>
+<text x="398" y="383.5" fill="#18202e" font-size="12" font-weight="400" text-anchor="start">2 of 6</text>
+<path d="M210 388h1.5q1.5 0 1.5 1.5v11q0 1.5 -1.5 1.5H210z" fill="#2b78d6"/>
+<text x="221" y="399.5" fill="#18202e" font-size="12" font-weight="400" text-anchor="start">0 of 6</text>
+</svg>

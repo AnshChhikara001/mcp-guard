@@ -11,6 +11,7 @@ A security Gateway between an AI Agent and MCP servers. The Agent reaches its to
 - `make chat PERSON=C001|S003|S004`: chat in the terminal, as a Customer, Staff member or Supervisor.
 - `make eval DEFENCES=off|on [MODEL=…] [ONLY=…] [LIMIT=n]`: resumes where it stopped.
 - `make web-recorded`: the public demo's page on :5175, with no server.
+- `make readme-results` rewrites the README's result tables and `docs/images/eval-results.svg` from `eval/results/` (`redteam/readme_results.py`; a test compares them). `make screenshots` retakes the app screenshots. `docs/images/architecture.svg` is drawn by hand, and `trace.png` was taken from a local Jaeger.
 - `make check` = lint + typecheck + test + e2e. CI runs the same. Run it before a ticket is done.
 
 ## Layout (uv workspace, package `mcp_guard.*`)
@@ -46,6 +47,7 @@ A security Gateway between an AI Agent and MCP servers. The Agent reaches its to
 - Eval results (#26): `eval/results/README.md` has Haiku, Sonnet and Opus with the defences off and on, and what stopped each group of Attacks. Quote Haiku only: the other two were not checked for a model switch. Each new result also saves the Gateway's `decisions` and the model that answered. `eval/results/part-1-check/` is a small check of the models, not a result to quote. Resume reuses saved results: the fingerprint covers only the task file, not the Gateway code, so delete a run folder after changing the Gateway.
 
 ## Gotchas
+- A Pseudonym breaks a `format` in a tool's output schema (a date), so `list_tools` drops it from PII fields (`pseudonyms.py` `with_pseudonym_formats`). Our Agent doesn't check schemas; Claude Code does.
 - `make dev` needs Postgres up. Tests and the eval reset the bank.
 - Without `GATEWAY_SIGNING_KEY`, tokens die when the Gateway restarts.
 - `pii.py` loads spaCy `en_core_web_md`: slow first import. A guarded Gateway loads it at startup.

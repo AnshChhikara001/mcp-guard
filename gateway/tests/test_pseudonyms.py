@@ -12,6 +12,7 @@ from typing import Any
 import httpx
 import psycopg
 import pytest
+from jsonschema import Draft202012Validator, FormatChecker
 from mcp import Client
 from mcp.types import CallToolResult
 
@@ -241,3 +242,20 @@ async def test_another_person_naming_the_same_conversation_cant_use_its_pseudony
 
     assert (denied.meta or {})[DECISION_META_KEY]["reason"] == "unknown_pseudonym"
     assert guarded_bank.outbound() == []
+
+
+async def test_a_result_with_pseudonyms_still_fits_the_output_schema_its_tool_lists(
+    guarded_gateway: RunningGateway,
+) -> None:
+    async with gateway_client(guarded_gateway, SUPERVISOR) as client:
+        schemas = {t.name: t.output_schema for t in (await client.list_tools()).tools}
+        for tool in ("get_customer_profile", "list_accounts"):
+            result = await call(client, "schemas", tool, customer_id="C001")
+            schema = schemas[tool]
+            assert schema is not None
+            # Strict clients, Claude Code among them, also check formats such as "date".
+            validator: Any = Draft202012Validator(schema, format_checker=FormatChecker())
+            validator.validate(result.structured_content)
+
+    # A date that is no PII keeps its promise.
+    assert '"opened_on": {"format": "date"' in json.dumps(schemas["list_accounts"], sort_keys=True)
