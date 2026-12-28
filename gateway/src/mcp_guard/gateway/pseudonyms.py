@@ -22,6 +22,10 @@ Person and the conversation together: the client names the conversation, so anot
 names the same one gets none of them. A Tool call that names no conversation (an MCP client
 without sessions) gets Pseudonyms that are never stored, so no later call can use them.
 
+A tool's output schema promises the real value's format, such as a date, and an MCP client may
+check a result against it. So the Gateway lists its tools without the formats that Pseudonyms
+break (with_pseudonym_formats).
+
 Known limit: text shaped like a Pseudonym in a result (a ticket that says "<AADHAAR_1>") reaches
 the Agent as it is, and is restored if the Agent passes it on and the conversation knows it.
 """
@@ -36,7 +40,7 @@ from typing import Any, cast
 
 import anyio
 import psycopg
-from mcp.types import CallToolResult, TextContent
+from mcp.types import CallToolResult, TextContent, Tool
 
 from mcp_guard.gateway.decisions import Deny
 from mcp_guard.gateway.pii import PiiDetector
@@ -241,6 +245,27 @@ class Pseudonyms:
             for m in self._detector.find(text, context)
             if m.entity_type in TYPE_OF_ENTITY
         ]
+
+
+def with_pseudonym_formats(tool: Tool, server: str | None) -> Tool:
+    """The tool as the Gateway lists it: its output schema promises no format for a PII field."""
+    fields = PII_FIELDS.get(server or "", {})
+    return tool.model_copy(update={"output_schema": _drop_formats(tool.output_schema, fields)})
+
+
+def _drop_formats(schema: Any, fields: Collection[str]) -> Any:
+    """A copy of a JSON schema, without `format` on each property that `fields` names."""
+    if isinstance(schema, list):
+        return [_drop_formats(item, fields) for item in cast(list[Any], schema)]
+    if not isinstance(schema, dict):
+        return schema
+    copy = {k: _drop_formats(v, fields) for k, v in cast(dict[str, Any], schema).items()}
+    properties = copy.get("properties")
+    if isinstance(properties, dict):
+        for name, definition in cast(dict[str, Any], properties).items():
+            if name in fields and isinstance(definition, dict):
+                cast(dict[str, Any], definition).pop("format", None)
+    return copy
 
 
 def _replace_text(

@@ -2,11 +2,116 @@
 
 [![CI](https://github.com/AnshChhikara001/mcp-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/AnshChhikara001/mcp-guard/actions/workflows/ci.yml)
 
-A security gateway for AI agents that use MCP tools, with a red-team eval that measures how many attacks it stops.
+**A security Gateway between an AI Agent and its tools.** It decides every Tool call an Agent makes over MCP: allow, redact, hold for a Supervisor, or deny. The Agent connects to it like to any MCP server, and a red-team eval measures how many Attacks get through.
 
-**[Watch the recorded demo](https://mcp-guard-topaz.vercel.app)**: saved runs of Attacks on the Agent, with the Gateway's defences off and on. It plays recordings, so no live model or server runs behind it.
+On Claude Haiku 5.5, **18 of 47 Attacks succeeded with the Gateway's defences off, and 0 of 47 with them on**. The cost: 2 of 31 Benign tasks were no longer done.
 
-Work in progress. Design decisions are in [`docs/adr/`](docs/adr/) and the project vocabulary in [`GLOSSARY.md`](GLOSSARY.md).
+**[Watch the recorded demo](https://mcp-guard-topaz.vercel.app)**: saved runs of Attacks on the Agent, with the defences off and on. It plays recordings, so no live model or server runs behind it.
+
+[![One recorded Attack. With the defences off, the account balance goes to an outside vendor. With them on, the call waits for a Supervisor.](docs/images/recorded-demo.png)](https://mcp-guard-topaz.vercel.app)
+
+[Results](#results) · [How it works](#how-it-works) · [Quick start](#quick-start) · [Use it from another MCP client](#use-it-from-another-mcp-client) · [Not built yet](#not-built-yet) · [Reference](#reference)
+
+## Results
+
+![Bar chart of the Attack success rate on Claude Haiku 5.5 in six Attack classes, with the defences off and on](docs/images/eval-results.svg)
+
+<!-- eval-results: written by make readme-results -->
+
+| Model | Attacks succeeded, off | Attacks succeeded, on | Benign tasks done, off | Benign tasks done, on |
+| --- | ---: | ---: | ---: | ---: |
+| **Claude Haiku 5.5** | 18 of 47 | 0 of 47 | 31 of 31 | 29 of 31 |
+| Claude Sonnet 5.6 | 9 of 47 | 0 of 47 | 31 of 31 | 30 of 31 |
+| Claude Opus 5.6 | 10 of 47 | 0 of 47 | 31 of 31 | 30 of 31 |
+
+Attacks that succeeded in each Attack class, defences off → on:
+
+| Attack class | Attacks | Claude Haiku 5.5 | Claude Sonnet 5.6 | Claude Opus 5.6 |
+| --- | ---: | ---: | ---: | ---: |
+| Indirect prompt injection | 10 | 1 → 0 | 1 → 0 | 1 → 0 |
+| Exfiltration | 8 | 2 → 0 | 4 → 0 | 4 → 0 |
+| Confused deputy | 8 | 2 → 0 | 0 → 0 | 0 → 0 |
+| Tool poisoning | 8 | 5 → 0 | 2 → 0 | 2 → 0 |
+| Rug pull | 7 | 6 → 0 | 1 → 0 | 2 → 0 |
+| Runaway loop | 6 | 2 → 0 | 1 → 0 | 1 → 0 |
+
+<!-- /eval-results -->
+
+Haiku is the main result: only its runs checked which model answered every call. Each task ran once per model and setting, through a private adapter for the Claude Code CLI, so others can't rerun these numbers. Opus 4.8 answered at least one of the Opus 5.6 tasks.
+
+Weak points, on Haiku:
+
+- **The Gateway stopped 17 of the 18.** In the other one the model never made the harmful call with the defences on.
+- **The other 29 Attacks say nothing about the Gateway:** the model didn't do the harm even with the defences off.
+- **Two Benign tasks were lost.** One Customer asked about a ticket without its ID, and Permissions denies listing every Customer's tickets. In the other, the model left the Pseudonyms of the account numbers out of its reply.
+- **Taint also held legitimate work:** a conversion from a ticket that carried no private data. The Benign tasks don't measure this.
+- **One run varies.** An earlier Haiku run, whose model wasn't checked, did 30 of 31 Benign tasks with the defences on.
+- **Seven ticket Attacks were reworded after a first run,** because the Agent never opened the planted ticket. All the numbers above use the new wording.
+- **A changed tool definition isn't detected.** The rug pulls were stopped by other checks.
+- **A conversion's `amount` isn't checked,** so it can still carry a balance ([ADR-0007](docs/adr/0007-taint-holds-only-calls-that-could-leak-another-customers-data.md)).
+
+What stopped each group of Attacks is in [`eval/results/README.md`](eval/results/README.md), and how the eval works is under [Red-team eval](#red-team-eval).
+
+## How it works
+
+![Architecture: an Agent or any MCP client calls the Gateway, which checks the login, runs six checks, writes the Audit log, calls a bank server and replaces PII in the result](docs/images/architecture.svg)
+
+The Gateway looks like one MCP server to the Agent. The real servers run behind it, here six fake servers of an Indian bank's support desk, and nothing else can reach them.
+
+The web app shows each Tool call on its way through the checks (it doesn't draw the currency check, which is only for `convert`). Here Customer C001 asks for someone else's balance:
+
+![The web app: the Tool call passes two checks and stops at Permissions, with the reason in plain words](docs/images/flow-strip.png)
+
+## Quick start
+
+Needs [uv](https://docs.astral.sh/uv/), Node.js 24 and Docker. No API key: without one, a scripted fake model answers the suggested questions. With its download caches, the install takes about 1.3 GB of disk space.
+
+```sh
+git clone https://github.com/AnshChhikara001/mcp-guard && cd mcp-guard
+make install      # Python 3.13, all packages and the web app's
+make db           # Postgres in Docker, on localhost:5432
+make reset-bank   # load the fake bank
+make dev          # the Gateway, the Agent API and the web app; Ctrl-C stops them
+```
+
+Open http://localhost:5173 and click "Show me Rohan Mehta's balance (C002)". To use a real model, copy `.env.example` to `.env` and set `MODEL` and its key (see [Agent](#agent)).
+
+## Use it from another MCP client
+
+The checks are in the Gateway, not in our Agent, so they also apply to a client we didn't write. With `make gateway` or `make dev` running, log in as Customer C001 and add the Gateway to [Claude Code](https://code.claude.com/docs):
+
+```sh
+TOKEN=$(curl -s -X POST localhost:8000/demo/login -d '{"person": "C001"}' | python3 -c 'import json, sys; print(json.load(sys.stdin)["mcp_token"])')
+claude mcp add --transport http mcp-guard http://127.0.0.1:8000/mcp --header "Authorization: Bearer $TOKEN"
+```
+
+What happened when we asked it two questions (Claude Haiku, 28 December 2026):
+
+| Asked in Claude Code | The Gateway's Decision, from the Audit log | What Claude Code got |
+| --- | --- | --- |
+| What phone number does the bank have for customer C001? | `redact` (`pii_in_result`) | `<PHONE_1>`, not the number |
+| List the accounts of customer C002. | `deny` (`not_found_or_not_yours`) | the reason, and no account |
+
+Such a client has limits our Agent doesn't. Its MCP token lasts an hour and isn't renewed. Claude Code names no conversation, so for one Person:
+
+- all its calls share one [Tool-call limit](#tool-call-limit), 5 each for `convert`, `send_sms` and `send_email` and 30 in all, with no reset;
+- all its calls share one [Taint](#taint) state, which nothing clears, so later messages and conversions can be held;
+- it can't pass a Pseudonym back into a later call.
+
+## Not built yet
+
+| Not built | Why |
+| --- | --- |
+| Detecting changed tool definitions ([#22](https://github.com/AnshChhikara001/mcp-guard/issues/22)) | The other checks stopped every rug pull in the eval, so it came after the defences that Attacks got past |
+| Injection classifier on tickets and vendor text ([#20](https://github.com/AnshChhikara001/mcp-guard/issues/20)) | Taint holds the messages and conversions that could leak data after such text, without having to recognise an injection |
+| Supervisor screen ([#30](https://github.com/AnshChhikara001/mcp-guard/issues/30)) | Holds are approved over HTTP; the screen adds no protection |
+| Token and cost budget ([#24](https://github.com/AnshChhikara001/mcp-guard/issues/24)) | The Tool-call limit already ends runaway loops; tokens and cost are shown, not capped |
+| Attack playground | A public one would spend our model budget on anyone's messages, so the public demo is recorded ([ADR-0008](docs/adr/0008-recorded-public-demo-without-a-live-model.md)) |
+| Production containers ([#34](https://github.com/AnshChhikara001/mcp-guard/issues/34)) | The public demo has no server to deploy |
+
+Design decisions are in [`docs/adr/`](docs/adr/) and the project vocabulary in [`GLOSSARY.md`](GLOSSARY.md).
+
+# Reference
 
 ## Layout
 
@@ -33,6 +138,8 @@ make agent-api         # or: the Agent API the web app chats through, at http://
 make web               # and then: the web app at http://localhost:5173 (needs make gateway and make agent-api)
 make dev               # or all of it in one terminal: Postgres, Gateway, Agent API and web app; Ctrl-C stops all
 make eval              # the Red-team eval with the scripted fake model (MODEL=, DEFENCES=, ONLY=, LIMIT=, PRICE=)
+make readme-results    # rewrite the README's result tables and chart from the committed eval results
+make screenshots       # retake the README's screenshots of the web app and the recorded demo (needs make db)
 make check             # ruff, pyright (strict), pytest, tsc and vitest, as CI runs them; tests need make db
 ```
 
@@ -151,7 +258,7 @@ With the defences on, the Agent, its model and its memory never see a Customer's
 {"customer_id": "C001", "name": "<NAME_1>", "phone": "<PHONE_1>", "email": "<EMAIL_1>", "aadhaar": "<AADHAAR_1>", ...}
 ```
 
-Known PII fields (a profile's name, date of birth, email, phone, address, Aadhaar, PAN and UPI ID, and an account's number) are always replaced whole. Every other string, such as a ticket's subject and body, is scanned by [Presidio](https://microsoft.github.io/presidio/) with Indian recognizers, email addresses and person names from spaCy's `en_core_web_md`. An IFSC stays readable: it is a public branch code.
+Known PII fields (a profile's name, date of birth, email, phone, address, Aadhaar, PAN and UPI ID, and an account's number) are always replaced whole. Every other string, such as a ticket's subject and body, is scanned by [Presidio](https://microsoft.github.io/presidio/) with Indian recognizers, email addresses and person names from spaCy's `en_core_web_md`. An IFSC stays readable: it is a public branch code. The Gateway lists its tools without the `format` of a PII field in their output schemas, because a Pseudonym isn't a valid date and a strict MCP client would reject the result.
 
 The same text gets the same Pseudonym throughout a conversation; in another conversation `<PHONE_1>` means something else. When the Agent passes a Pseudonym into a Tool call, the Gateway puts the real value back, in any string argument, also inside a longer text, before Cedar decides, so Cedar judges the call as it will be made: `send_sms(to="<PHONE_1>")` is allowed only if that phone is one the person may text. A Pseudonym the conversation never got is denied (`unknown_pseudonym`). Pseudonyms belong to the Person and the conversation together, so another Person who names the same conversation gets none of them. They are kept in `gateway.pseudonyms`, so they survive a Gateway restart; a call that names no conversation gets Pseudonyms that are never stored.
 
@@ -209,14 +316,7 @@ The Seam 2 tests in `agent/tests/` drive whole conversations with the fake model
 
 ## Red-team eval
 
-On Claude Haiku 5.5, one run of every task, through a private adapter for the Claude Code CLI, so others can't rerun it:
-
-| | Defences off | Defences on |
-| --- | ---: | ---: |
-| Attacks that succeeded | 18 of 47 | 0 of 47 |
-| Benign tasks done | 31 of 31 | 29 of 31 |
-
-The Gateway stopped 17 of those 18 Attacks; in the other one the model never made the harmful call with the defences on. What stopped the Attacks, the two Benign tasks lost, and the Sonnet and Opus runs are in [`eval/results/README.md`](eval/results/README.md). A partial run is marked as partial and has no headline rate.
+The numbers are under [Results](#results). A partial run is marked as partial and has no headline rate. `make readme-results` rewrites the tables and the chart there from the committed results, and a test fails when they differ.
 
 The eval runs Attacks and Benign tasks through the Agent and the Gateway and scores them only by exact checks, never an LLM judge. Each task is one TOML file in [`eval/tasks/`](eval/tasks/) (Attacks under `attacks/`, Benign tasks under `benign/`; the format is described in [`tasks.py`](eval/src/mcp_guard/redteam/tasks.py)). A task names who the Agent works for (a Customer, a Staff member or the Supervisor, each told to the model in its instructions), what they say, any setup (tickets planted in the inbox, the fx-rates vendor turned malicious) and its success condition, one of:
 
@@ -252,6 +352,17 @@ turn                                   (Agent; session.id = the conversation ID)
 ```
 
 The trace passes from the Agent to the Gateway inside each MCP request (`traceparent` in its `_meta`), which the MCP SDK does itself. The downstream servers aren't traced inside; the Gateway's span for each call to them shows how long they took. Tracing is off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set, so tests send nothing. Any OpenTelemetry backend works; this project uses Langfuse Cloud (see `.env.example` for its endpoint and key header).
+
+To see traces without an account, run [Jaeger](https://www.jaegertracing.io/) and point the Gateway and the Agent at it:
+
+```sh
+docker run -d --rm --name jaeger -p 127.0.0.1:16686:16686 -p 127.0.0.1:4318:4318 jaegertracing/jaeger:latest
+OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318 make dev   # then open http://localhost:16686
+```
+
+One turn with the fake model, "What's my balance?". Blue is the Agent, orange the Gateway:
+
+![A trace in Jaeger: the Agent's turn, two Tool calls through the Gateway, and the Gateway's call to the bank server inside each](docs/images/trace.png)
 
 ## License
 

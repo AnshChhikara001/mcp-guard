@@ -42,6 +42,7 @@ addopts = ["--import-mode=importlib", "--strict-markers"]
 
 [dependency-groups]
 dev = [
+    "jsonschema>=4.26.0",
     "psutil>=7.2.2",
     "pyright[nodejs]>=1.1.414",
     "pytest>=9.1.1",

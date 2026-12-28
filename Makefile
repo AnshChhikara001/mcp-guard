@@ -1,4 +1,4 @@
-.PHONY: install db db-stop reset-bank gateway chat agent-api web dev eval recordings web-recorded lint typecheck test e2e check
+.PHONY: install db db-stop reset-bank gateway chat agent-api web dev eval recordings readme-results screenshots web-recorded lint typecheck test e2e check
 
 # Install Python, all packages and dev tools from the lockfile, and turn on the pre-commit gate
 install:
@@ -57,6 +57,14 @@ eval:
 # Rewrite the public demo's recordings from the committed eval results (web/recorded/recordings.json)
 recordings:
 	uv run python -m mcp_guard.redteam.recordings
+
+# Rewrite the README's result tables and chart (docs/images/eval-results.svg) from the committed eval results
+readme-results:
+	uv run python -m mcp_guard.redteam.readme_results
+
+# Retake the README's screenshots of the web app and the recorded demo (needs make db, and the browser make e2e uses)
+screenshots:
+	npm --prefix web run screenshots
 
 # Run the public demo's page at http://localhost:5175. It plays recordings, so it needs no server.
 web-recorded:

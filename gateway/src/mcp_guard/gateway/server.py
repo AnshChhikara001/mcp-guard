@@ -14,8 +14,9 @@ real values of the Pseudonyms the call names, so Cedar decides on the call as it
 and denies a call naming a Pseudonym its conversation doesn't know. A result that held PII
 reaches the Agent with Pseudonyms in its place, and makes a second Audit entry, Decision
 `redact`; the result's Decision is then that one. The Audit log keeps the arguments as sent,
-with their Pseudonyms. An allowed `convert` reaches the currency vendor with a fixed note in place
-of the Agent's `reference` (vendor.py).
+with their Pseudonyms. Tools are listed without the output formats that Pseudonyms break, such as
+a date's. An allowed `convert` reaches the currency vendor with a fixed note in place of the
+Agent's `reference` (vendor.py).
 
 Run it with `make gateway`, or `uv run mcp-guard-gateway` (GATEWAY_HOST and GATEWAY_PORT
 pick the address; the default is http://127.0.0.1:8000/mcp). GATEWAY_DEFENCES is `on` (the
@@ -158,7 +159,14 @@ class Gateway:
 async def list_tools(
     ctx: ServerRequestContext[Gateway], params: PaginatedRequestParams | None
 ) -> ListToolsResult:
-    return ListToolsResult(tools=await ctx.lifespan_context.downstream.list_tools())
+    gateway = ctx.lifespan_context
+    tools = await gateway.downstream.list_tools()
+    if gateway.redactor is not None:
+        tools = [
+            pseudonyms.with_pseudonym_formats(tool, gateway.downstream.server_of(tool.name))
+            for tool in tools
+        ]
+    return ListToolsResult(tools=tools)
 
 
 async def read_resource(
